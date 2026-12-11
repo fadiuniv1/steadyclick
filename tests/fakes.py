@@ -8,14 +8,34 @@ import time
 from steadyclick.core.state import MouseButton
 
 
+class FakeKeyboard:
+    def __init__(self, fail: bool = False) -> None:
+        self.taps: list[str] = []
+        self.released_all = 0
+        self.fail = fail
+
+    def tap(self, spec: str) -> None:
+        if self.fail:
+            raise RuntimeError("synthetic keyboard failure")
+        self.taps.append(spec)
+
+    def release_all(self) -> None:
+        self.released_all += 1
+
+
 class FakeMouse:
     def __init__(self, fail_after: int | None = None) -> None:
         self._lock = threading.Lock()
         self.clicks: list[MouseButton] = []
         self.released: list[MouseButton] = []
         self.click_times: list[float] = []
+        self.moves: list[tuple[int, int]] = []
         self.fail_after = fail_after
         self._calls = 0
+
+    def move(self, x: int, y: int) -> None:
+        with self._lock:
+            self.moves.append((x, y))
 
     def click(self, button: MouseButton) -> None:
         with self._lock:

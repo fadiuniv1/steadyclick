@@ -18,10 +18,12 @@ from PySide6.QtWidgets import (
     QGroupBox,
     QHBoxLayout,
     QLabel,
+    QListWidget,
     QMainWindow,
     QMessageBox,
     QPushButton,
     QRadioButton,
+    QScrollArea,
     QSizePolicy,
     QSlider,
     QSpinBox,
@@ -32,6 +34,14 @@ from PySide6.QtWidgets import (
 from steadyclick import __version__
 from steadyclick.core.clicker import Clicker, ClickerConfig
 from steadyclick.core.config import AppConfig
+from steadyclick.core.keyboard import create_keyboard
+from steadyclick.core.macro import (
+    ClickStep,
+    DelayStep,
+    Macro,
+    MacroRunner,
+)
+from steadyclick.core.mouse import create_mouse
 from steadyclick.core.safety import (
     HARD_MAX_CLICKS,
     MAX_INTERVAL_MS,
@@ -46,6 +56,7 @@ from steadyclick.core.state import (
     MouseButton,
 )
 from steadyclick.platform.windows import foreground_window, is_foreground
+from steadyclick.ui.collapsible import CollapsibleSection
 
 
 class MainWindow(QMainWindow):
@@ -54,17 +65,25 @@ class MainWindow(QMainWindow):
     quit_requested = Signal()
     tray_hide_requested = Signal()
 
-    def __init__(self, config: AppConfig, clicker: Clicker, parent=None) -> None:
+    def __init__(
+        self,
+        config: AppConfig,
+        clicker: Clicker,
+        macro_runner: MacroRunner | None = None,
+        parent=None,
+    ) -> None:
         super().__init__(parent)
         self._clicker = clicker
+        self.macro_runner = macro_runner or MacroRunner(create_mouse(), create_keyboard())
+        self._macro_steps: list = []
         self._base_config = config.sanitized()
         self.close_to_tray_enabled = self._base_config.close_to_tray
         self._quitting = False
         self._syncing = False
 
         self.setWindowTitle("SteadyClick")
-        self.setMinimumSize(560, 800)
-        self.resize(620, 850)
+        self.setMinimumSize(520, 480)
+        self.resize(600, 660)
         self._build_ui()
         self.set_config(self._base_config)
         self.update_snapshot(clicker.snapshot())
@@ -74,15 +93,22 @@ class MainWindow(QMainWindow):
         self._elapsed_timer.timeout.connect(
             lambda: self.update_snapshot(self._clicker.snapshot(), sync_interval=False)
         )
+        self._elapsed_timer.timeout.connect(self._update_macro_status)
         self._elapsed_timer.start()
 
     # -- construction -------------------------------------------------------------
     def _build_ui(self) -> None:
-        central = QWidget(objectName="central")
-        self.setCentralWidget(central)
+        central = QWidget(self, objectName="central")
         root = QVBoxLayout(central)
-        root.setContentsMargins(20, 18, 20, 16)
-        root.setSpacing(12)
+        root.setContentsMargins(16, 14, 16, 12)
+        root.setSpacing(10)
+        self.scroll_area = QScrollArea(self)
+        self.scroll_area.setObjectName("scrollArea")
+        self.scroll_area.setWidgetResizable(True)
+        self.scroll_area.setFrameShape(QFrame.Shape.NoFrame)
+        self.scroll_area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.scroll_area.setWidget(central)
+        self.setCentralWidget(self.scroll_area)
 
         header = QHBoxLayout()
         title_box = QVBoxLayout()
@@ -103,14 +129,6 @@ class MainWindow(QMainWindow):
         header.addWidget(self.status_pill, 0, Qt.AlignmentFlag.AlignTop)
         root.addLayout(header)
 
-        safety_note = QLabel(
-            "Only click in apps where automation is allowed. Test in a scratch "
-            "window first, and keep the emergency stop (F12) in reach.",
-            objectName="sectionHint",
-        )
-        safety_note.setWordWrap(True)
-        root.addWidget(safety_note)
-
         self.error_label = QLabel("", self, objectName="errorLabel")
         self.error_label.setWordWrap(True)
         self.error_label.hide()
@@ -129,14 +147,9 @@ class MainWindow(QMainWindow):
 
         root.addWidget(self._build_interval_group())
         root.addWidget(self._build_button_group())
-        root.addWidget(self._build_safety_group())
+        root.addWidget(self._build_limits_group())
         root.addWidget(self._build_stats())
-
-        hotkeys_row = QHBoxLayout()
-        self.hotkey_summary = QLabel("", self, objectName="sectionHint")
-        self.hotkey_summary.setWordWrap(True)
-        hotkeys_row.addWidget(self.hotkey_summary, 1)
-        root.addLayout(hotkeys_row)
+        root.addWidget(self._build_advanced())
 
         footer = QHBoxLayout()
         self.settings_button = QPushButton("Settings", self, objectName="settingsButton")
@@ -231,8 +244,8 @@ class MainWindow(QMainWindow):
         row.addStretch(1)
         return group
 
-    def _build_safety_group(self) -> QWidget:
-        group = QGroupBox("Safety limits", self)
+    def _build_limits_group(self) -> QWidget:
+        group = QGroupBox("Limits", self)
         layout = QVBoxLayout(group)
         layout.setSpacing(8)
 
@@ -263,29 +276,6 @@ class MainWindow(QMainWindow):
         click_row.addStretch(1)
         layout.addLayout(click_row)
 
-        self.focus_check = QCheckBox(
-            "Stop when the target window loses focus", self, objectName="focusCheck"
-        )
-        self.focus_check.setToolTip(
-            "Start with the hotkey after focusing the app you want to click in. "
-            "Clicking stops as soon as that window is no longer in front."
-        )
-        self.focus_check.toggled.connect(self._on_limits_edited)
-        layout.addWidget(self.focus_check)
-
-        jitter_row = QHBoxLayout()
-        jitter_label = QLabel("Timing variation (jitter)", self)
-        self.jitter_spin = QSpinBox(self, objectName="jitterSpin")
-        self.jitter_spin.setRange(0, 250)
-        self.jitter_spin.setMinimumHeight(36)
-        self.jitter_spin.setMinimumWidth(110)
-        self.jitter_spin.setSuffix(" ms")
-        self.jitter_spin.setToolTip("Randomly varies each interval by up to this much.")
-        self.jitter_spin.valueChanged.connect(self._on_limits_edited)
-        jitter_row.addWidget(jitter_label)
-        jitter_row.addWidget(self.jitter_spin)
-        jitter_row.addStretch(1)
-        layout.addLayout(jitter_row)
         return group
 
     def _build_stats(self) -> QWidget:
@@ -307,6 +297,193 @@ class MainWindow(QMainWindow):
             stats.append(value)
         self.clicks_stat, self.elapsed_stat, self.last_stop_stat = stats
         return frame
+
+    def _build_advanced(self) -> CollapsibleSection:
+        self.advanced_section = CollapsibleSection("Advanced", expanded=False, parent=self)
+        section = self.advanced_section
+
+        safety_note = QLabel(
+            "Only click in apps where automation is allowed. Test in a scratch "
+            "window first, and keep the emergency stop (F12) in reach.",
+            self,
+            objectName="sectionHint",
+        )
+        safety_note.setWordWrap(True)
+        section.add_widget(safety_note)
+
+        # Focus guard + jitter (moved out of the old safety group).
+        section.content_layout.addWidget(self._make_focus_check())
+        jitter_row = QHBoxLayout()
+        jitter_label = QLabel("Timing variation (jitter)", self)
+        self.jitter_spin = QSpinBox(self, objectName="jitterSpin")
+        self.jitter_spin.setRange(0, 250)
+        self.jitter_spin.setMinimumHeight(36)
+        self.jitter_spin.setMinimumWidth(110)
+        self.jitter_spin.setSuffix(" ms")
+        self.jitter_spin.setToolTip("Randomly varies each interval by up to this much.")
+        self.jitter_spin.valueChanged.connect(self._on_limits_edited)
+        jitter_row.addWidget(jitter_label)
+        jitter_row.addWidget(self.jitter_spin)
+        jitter_row.addStretch(1)
+        section.add_layout(jitter_row)
+
+        self.hotkey_summary = QLabel("", self, objectName="sectionHint")
+        self.hotkey_summary.setWordWrap(True)
+        section.add_widget(self.hotkey_summary)
+
+        section.add_widget(self._build_macro_panel())
+        return section
+
+    def _make_focus_check(self) -> QCheckBox:
+        self.focus_check = QCheckBox(
+            "Stop when the target window loses focus", self, objectName="focusCheck"
+        )
+        self.focus_check.setToolTip(
+            "Start with the hotkey after focusing the app you want to click in. "
+            "Clicking stops as soon as that window is no longer in front."
+        )
+        self.focus_check.toggled.connect(self._on_limits_edited)
+        return self.focus_check
+
+    def _build_macro_panel(self) -> QWidget:
+        panel = QWidget(self, objectName="macroPanel")
+        layout = QVBoxLayout(panel)
+        layout.setContentsMargins(0, 4, 0, 0)
+        layout.setSpacing(6)
+
+        title = QLabel("Macro steps", self, objectName="sectionLabel")
+        layout.addWidget(title)
+
+        self.macro_step_list = QListWidget(self, objectName="macroStepList")
+        self.macro_step_list.setMaximumHeight(110)
+        layout.addWidget(self.macro_step_list)
+
+        row = QHBoxLayout()
+        self.macro_add_click = QPushButton("Add click step", self, objectName="macroAddClick")
+        self.macro_add_click.setMinimumHeight(32)
+        self.macro_add_click.clicked.connect(self._macro_add_click_step)
+        self.macro_delay_spin = QSpinBox(self, objectName="macroDelaySpin")
+        self.macro_delay_spin.setRange(0, 60_000)
+        self.macro_delay_spin.setValue(250)
+        self.macro_delay_spin.setSuffix(" ms")
+        self.macro_delay_spin.setMinimumHeight(32)
+        self.macro_delay_spin.setMinimumWidth(110)
+        self.macro_add_delay = QPushButton("Add delay step", self, objectName="macroAddDelay")
+        self.macro_add_delay.setMinimumHeight(32)
+        self.macro_add_delay.clicked.connect(self._macro_add_delay_step)
+        row.addWidget(self.macro_add_click)
+        row.addWidget(self.macro_delay_spin)
+        row.addWidget(self.macro_add_delay)
+        row.addStretch(1)
+        layout.addLayout(row)
+
+        row2 = QHBoxLayout()
+        self.macro_remove_step = QPushButton("Remove selected", self, objectName="macroRemoveStep")
+        self.macro_remove_step.setMinimumHeight(32)
+        self.macro_remove_step.clicked.connect(self._macro_remove_step)
+        self.macro_clear = QPushButton("Clear", self, objectName="macroClear")
+        self.macro_clear.setMinimumHeight(32)
+        self.macro_clear.clicked.connect(self._macro_clear_steps)
+        loops_label = QLabel("Repeat", self)
+        self.macro_loops_spin = QSpinBox(self, objectName="macroLoopsSpin")
+        self.macro_loops_spin.setRange(1, 1000)
+        self.macro_loops_spin.setMinimumHeight(32)
+        self.macro_loops_spin.setMinimumWidth(80)
+        row2.addWidget(self.macro_remove_step)
+        row2.addWidget(self.macro_clear)
+        row2.addWidget(loops_label)
+        row2.addWidget(self.macro_loops_spin)
+        row2.addStretch(1)
+        layout.addLayout(row2)
+
+        row3 = QHBoxLayout()
+        self.macro_run_button = QPushButton("Run macro", self, objectName="macroRunButton")
+        self.macro_run_button.setMinimumHeight(36)
+        self.macro_run_button.clicked.connect(self._on_macro_run)
+        self.macro_stop_button = QPushButton("Stop macro", self, objectName="macroStopButton")
+        self.macro_stop_button.setMinimumHeight(36)
+        self.macro_stop_button.clicked.connect(self._on_macro_stop)
+        row3.addWidget(self.macro_run_button)
+        row3.addWidget(self.macro_stop_button)
+        row3.addStretch(1)
+        layout.addLayout(row3)
+
+        self.macro_status_label = QLabel("", self, objectName="sectionHint")
+        self.macro_status_label.setWordWrap(True)
+        layout.addWidget(self.macro_status_label)
+        return panel
+
+    # -- macro panel actions ----------------------------------------------------------
+    def macro_steps(self) -> tuple:
+        return tuple(self._macro_steps)
+
+    def _macro_refresh_list(self) -> None:
+        self.macro_step_list.clear()
+        for step in self._macro_steps:
+            self.macro_step_list.addItem(step.describe())
+
+    def _macro_add_click_step(self) -> None:
+        button = (
+            MouseButton.from_value(self._button_group.checkedButton().property("mouseButton"))
+            if self._button_group.checkedButton() is not None
+            else MouseButton.LEFT
+        )
+        self._macro_steps.append(ClickStep(button))
+        self._macro_refresh_list()
+
+    def _macro_add_delay_step(self) -> None:
+        self._macro_steps.append(DelayStep(self.macro_delay_spin.value()))
+        self._macro_refresh_list()
+
+    def _macro_remove_step(self) -> None:
+        row = self.macro_step_list.currentRow()
+        if 0 <= row < len(self._macro_steps):
+            del self._macro_steps[row]
+            self._macro_refresh_list()
+
+    def _macro_clear_steps(self) -> None:
+        self._macro_steps.clear()
+        self._macro_refresh_list()
+
+    def _on_macro_run(self) -> None:
+        if not self._macro_steps:
+            self.macro_status_label.setText("Add at least one step first.")
+            return
+        macro = Macro(
+            "Untitled macro",
+            steps=tuple(self._macro_steps),
+            loops=self.macro_loops_spin.value(),
+        )
+        if not self.macro_runner.start(macro):
+            self.macro_status_label.setText("Macro already running.")
+            return
+        self._update_macro_status()
+
+    def _on_macro_stop(self) -> None:
+        self.macro_runner.stop()
+        self._update_macro_status()
+
+    def _update_macro_status(self) -> None:
+        if not hasattr(self, "macro_status_label"):
+            return
+        snap = self.macro_runner.snapshot()
+        running = snap.is_running
+        self.macro_run_button.setEnabled(not running)
+        self.macro_stop_button.setEnabled(running)
+        if running:
+            total = max(1, len(self._macro_steps))
+            index = min(snap.step_index + 1, total)
+            self.macro_status_label.setText(
+                f"Running: step {index} of {total}, "
+                f"loop {snap.loops_done + 1}, {snap.steps_done} steps done."
+            )
+        elif snap.state.value == "error":
+            self.macro_status_label.setText(f"Macro stopped: {snap.last_error}")
+        elif snap.steps_done:
+            self.macro_status_label.setText(
+                f"Macro finished: {snap.steps_done} steps "
+                f"({STOP_REASON_LABELS.get(snap.last_stop_reason, '')})."
+            )
 
     # -- config <-> widgets ---------------------------------------------------------
     def set_config(self, config: AppConfig) -> None:
@@ -444,6 +621,8 @@ class MainWindow(QMainWindow):
 
     def _on_panic(self) -> None:
         self._clicker.panic_stop()
+        self.macro_runner.panic_stop()
+        self._update_macro_status()
 
     def show_error(self, message: str) -> None:
         self.error_label.setText(message)

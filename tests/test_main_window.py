@@ -1,5 +1,6 @@
 import pytest
 from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QApplication
 
 from fakes import FakeMouse, wait_until
 from steadyclick.core.clicker import Clicker
@@ -12,10 +13,15 @@ from steadyclick.ui.main_window import MainWindow
 def rig(qtbot):
     mouse = FakeMouse()
     clicker = Clicker(mouse)
-    window = MainWindow(AppConfig(), clicker)
+    from fakes import FakeKeyboard
+    from steadyclick.core.macro import MacroRunner
+
+    runner = MacroRunner(mouse, FakeKeyboard())
+    window = MainWindow(AppConfig(), clicker, macro_runner=runner)
     qtbot.addWidget(window)
     window.show()
     yield mouse, clicker, window
+    runner.shutdown()
     clicker.shutdown()
     window.close()
 
@@ -157,3 +163,77 @@ def test_close_to_tray_hides_instead_of_closing(rig, qtbot):
     window.close_to_tray_enabled = True
     window.close()
     assert not window.isVisible()
+
+
+def test_window_is_compact(rig, qtbot):
+    _, _, window = rig
+    assert window.minimumSize().width() <= 520
+    assert window.minimumSize().height() <= 480
+    assert window.height() <= 680
+    assert window.width() <= 640
+
+
+def test_advanced_collapsed_by_default(rig, qtbot):
+    _, _, window = rig
+    QApplication.instance().processEvents()
+    assert window.advanced_section.is_expanded() is False
+    assert window.jitter_spin.isVisible() is False
+    assert window.focus_check.isVisible() is False
+
+
+def test_expanding_advanced_shows_advanced_controls(rig, qtbot):
+    _, _, window = rig
+    window.resize(600, 660)
+    window.advanced_section.set_expanded(True)
+    QApplication.instance().processEvents()
+    assert window.jitter_spin.isVisible() is True
+    assert window.focus_check.isVisible() is True
+
+
+def test_basic_controls_present_at_minimum_size(rig, qtbot):
+    _, _, window = rig
+    window.resize(520, 480)
+    QApplication.instance().processEvents()
+    assert window.start_stop_button.isVisible() is True
+    assert window.interval_spin.isVisible() is True
+    assert window.panic_button.isVisible() is True
+    # Scroll area exists so nothing is clipped away at small sizes.
+    assert window.scroll_area is not None
+
+
+def test_macro_panel_add_remove_clear(rig, qtbot):
+    _, _, window = rig
+    window.advanced_section.set_expanded(True)
+    assert window.macro_steps() == ()
+    window.macro_add_click.click()
+    assert len(window.macro_steps()) == 1
+    window.macro_delay_spin.setValue(250)
+    window.macro_add_delay.click()
+    steps = window.macro_steps()
+    assert len(steps) == 2
+    assert steps[1].ms == 250
+    window.macro_step_list.setCurrentRow(0)
+    window.macro_remove_step.click()
+    assert len(window.macro_steps()) == 1
+    window.macro_clear.click()
+    assert window.macro_steps() == ()
+
+
+def test_macro_run_with_no_steps_does_not_start(rig, qtbot):
+    mouse, clicker, window = rig
+    window.advanced_section.set_expanded(True)
+    window.macro_run_button.click()
+    QApplication.instance().processEvents()
+    assert mouse.count == 0
+    assert window.macro_status_label.text() != ""
+
+
+def test_macro_run_executes_steps(rig, qtbot):
+    mouse, clicker, window = rig
+    window.interval_spin.setValue(50)
+    window.advanced_section.set_expanded(True)
+    window.macro_add_click.click()
+    window.macro_loops_spin.setValue(2)
+    window.macro_run_button.click()
+    assert wait_until(lambda: mouse.count >= 2)
+    assert wait_until(lambda: window.macro_runner.snapshot().state.value == "stopped")

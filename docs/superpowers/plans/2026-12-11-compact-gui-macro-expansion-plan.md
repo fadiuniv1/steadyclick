@@ -1,6 +1,6 @@
 # Compact Responsive GUI + Macro Expansion Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use subagent-driven-development (recommended) or executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use subagent-driven-development (recommended) or executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** Make SteadyClick's GUI small and responsive with a clear Basic vs Advanced split, add a tested macro-sequencing core with a minimal usable panel (the foundation for fuller macroing later), audit for sensitive information/logs, and push a clean repo to GitHub.
 
@@ -40,11 +40,11 @@
 - Consumes: existing verified v1.0.0 code (61 tests green at plan time)
 - Produces: `main` branch with baseline commit; all later tasks diff against it
 
-- [ ] Stop the running SteadyClick process (it is stopped/idle; use Quit via process termination only after confirming not clicking).
-- [ ] `git init -b main`, add `.gitignore` entries for logs/locks/caches.
-- [ ] Stage everything, inspect `git diff --cached --stat`, run the Task 6 secret greps on the staged set.
-- [ ] Commit: `chore: import SteadyClick 1.0.0 baseline`.
-- [ ] Verify `git status` clean except ignored artifacts (`dist/`, caches).
+- [x] Stop the running SteadyClick process (it is stopped/idle; use Quit via process termination only after confirming not clicking).
+- [x] `git init -b main`, add `.gitignore` entries for logs/locks/caches.
+- [x] Stage everything, inspect `git diff --cached --stat`, run the Task 6 secret greps on the staged set.
+- [x] Commit: `chore: import SteadyClick 1.0.0 baseline`.
+- [x] Verify `git status` clean except ignored artifacts (`dist/`, caches).
 
 ### Task 2: Compact responsive window shell
 
@@ -57,11 +57,11 @@
 - Consumes: `AppConfig`, `Clicker` (unchanged API)
 - Produces: `CollapsibleSection(title, expanded=False)` with `set_expanded(bool)`, `is_expanded()`, `content` widget; `MainWindow` with `MINIMUM_SIZE = (520, 480)`, scrollable central widget, `advanced_section` attribute, `macro_panel` (Task 4 adds children)
 
-- [ ] **Step 1: Write failing tests** — window minimum ≤ 520×480; default size ≤ 620×680; `advanced_section` starts collapsed and its content (jitter spin) is hidden; expanding shows it; at minimum size every main control is still reachable (inside scroll area viewport-or-scrollable: assert widgets exist and scroll area `verticalScrollBar().maximum() >= 0` and content width ≤ viewport handling); basic controls visible without expanding.
-- [ ] **Step 2: Run tests, verify failure** (`python -m pytest tests/test_main_window.py tests/test_collapsible.py -q` → FAIL: current minimum is 560×800).
-- [ ] **Step 3: Implement** — wrap central content in `QScrollArea` (widget resizable); restructure root layout into Basic group(s) + `CollapsibleSection("Advanced")`; move jitter/focus/hotkey-summary/safety-note into Advanced; trim paddings/spacings in QSS; set min/default sizes; remove forced large minimum heights where the scroll area now absorbs overflow (keep sensible control heights).
-- [ ] **Step 4: Run tests** — new + existing window tests pass (update existing tests that assumed widget placement only where the move is intentional, e.g. jitter/focus accessors unchanged).
-- [ ] **Step 5: Visual check** — render window at 600×660 and 520×480 via offscreen/native render, confirm no overlap/clipping and Advanced collapsed fits.
+- [x] **Step 1: Write failing tests** — window minimum ≤ 520×480; default size ≤ 620×680; `advanced_section` starts collapsed and its content (jitter spin) is hidden; expanding shows it; at minimum size every main control is still reachable (inside scroll area viewport-or-scrollable: assert widgets exist and scroll area `verticalScrollBar().maximum() >= 0` and content width ≤ viewport handling); basic controls visible without expanding.
+- [x] **Step 2: Run tests, verify failure** (`python -m pytest tests/test_main_window.py tests/test_collapsible.py -q` → FAIL: current minimum is 560×800).
+- [x] **Step 3: Implement** — wrap central content in `QScrollArea` (widget resizable); restructure root layout into Basic group(s) + `CollapsibleSection("Advanced")`; move jitter/focus/hotkey-summary/safety-note into Advanced; trim paddings/spacings in QSS; set min/default sizes; remove forced large minimum heights where the scroll area now absorbs overflow (keep sensible control heights).
+- [x] **Step 4: Run tests** — new + existing window tests pass (update existing tests that assumed widget placement only where the move is intentional, e.g. jitter/focus accessors unchanged).
+- [x] **Step 5: Visual check** — render window at 600×660 and 520×480 via offscreen/native render, confirm no overlap/clipping and Advanced collapsed fits.
 
 ### Task 3: Macro core engine
 
@@ -77,10 +77,10 @@
   - `MacroRunner(mouse, keyboard, on_snapshot=None, clock=monotonic)` with `start(macro) -> bool`, `stop()`, `panic_stop()`, `shutdown()`, `snapshot() -> MacroSnapshot(state, step_index, loops_done, steps_done, last_error)`
   - `Keyboard` protocol `tap(spec: str)`, `release_all()`; `PynputKeyboard` implementation; `create_keyboard()` factory
 
-- [ ] **Step 1: Write failing tests** — empty macro refuses to start; steps execute in order (click/delay honoured via fake clock or short real delays ≤ 60 ms); loops repeat exactly `loops` times then stop with reason recorded; panic mid-delay halts before next step and calls `release_all` on mouse+keyboard; step exception → ERROR state, no further steps; start while running is a no-op (single thread); shutdown is final and idempotent; clamping of loops/delays/coords; `KeyStep` spec normalized via existing hotkey-spec parser where applicable.
-- [ ] **Step 2: Run tests, verify failure.**
-- [ ] **Step 3: Implement** `core/macro.py` mirroring `Clicker`'s generation/stop-event/thread discipline; `core/keyboard.py` with lazy pynput import and a safe `release_all`.
-- [ ] **Step 4: Run tests** — macro tests + full suite pass.
+- [x] **Step 1: Write failing tests** — empty macro refuses to start; steps execute in order (click/delay honoured via fake clock or short real delays ≤ 60 ms); loops repeat exactly `loops` times then stop with reason recorded; panic mid-delay halts before next step and calls `release_all` on mouse+keyboard; step exception → ERROR state, no further steps; start while running is a no-op (single thread); shutdown is final and idempotent; clamping of loops/delays/coords; `KeyStep` spec normalized via existing hotkey-spec parser where applicable.
+- [x] **Step 2: Run tests, verify failure.**
+- [x] **Step 3: Implement** `core/macro.py` mirroring `Clicker`'s generation/stop-event/thread discipline; `core/keyboard.py` with lazy pynput import and a safe `release_all`.
+- [x] **Step 4: Run tests** — macro tests + full suite pass.
 
 ### Task 4: Macro panel in Advanced + panic wiring
 
@@ -92,37 +92,37 @@
 - Consumes: `MacroRunner`, `Macro/ClickStep/DelayStep` from Task 3; `MainWindow(config, clicker, macro_runner=None)`
 - Produces: panel widgets `macro_step_list`, `macro_add_click`, `macro_add_delay`, `macro_delay_spin`, `macro_remove_step`, `macro_clear`, `macro_loops_spin`, `macro_run_button`, `macro_stop_button`, `macro_status_label`; methods `macro_steps() -> tuple[MacroStep, ...]`, `_on_macro_run()`, `_on_macro_stop()`; app `_hotkey_callbacks()["panic"]` stops clicker **and** macro; window panic button likewise.
 
-- [ ] **Step 1: Write failing tests** — panel exists inside Advanced (collapsed by default); Add click appends a step row; Add delay uses spin value; Remove/Clear work; Run with no steps shows an error and does not start; Run executes steps against fake mouse; Stop now during macro halts it; app-level: simulated F12 callback stops macro runner.
-- [ ] **Step 2: Run tests, verify failure.**
-- [ ] **Step 3: Implement** minimal panel (list + add/remove/clear + loops + run/stop + status line); wire runner with the same mouse adapter instance as the clicker; snapshot polling via existing 250 ms timer; panic paths updated in window and app.
-- [ ] **Step 4: Run tests** — full suite green; render screenshot at small size with Advanced expanded to confirm panel fits via scroll.
+- [x] **Step 1: Write failing tests** — panel exists inside Advanced (collapsed by default); Add click appends a step row; Add delay uses spin value; Remove/Clear work; Run with no steps shows an error and does not start; Run executes steps against fake mouse; Stop now during macro halts it; app-level: simulated F12 callback stops macro runner.
+- [x] **Step 2: Run tests, verify failure.**
+- [x] **Step 3: Implement** minimal panel (list + add/remove/clear + loops + run/stop + status line); wire runner with the same mouse adapter instance as the clicker; snapshot polling via existing 250 ms timer; panic paths updated in window and app.
+- [x] **Step 4: Run tests** — full suite green; render screenshot at small size with Advanced expanded to confirm panel fits via scroll.
 
 ### Task 5: Docs + version bump
 
 **Files:**
 - Modify: `README.md` (compact GUI, Basic/Advanced, macros section, roadmap), `CHANGELOG.md`, `src/steadyclick/__init__.py` (version → 1.1.0), `pyproject.toml` (version)
 
-- [ ] Document: responsive layout, what lives in Advanced, macro steps/loops/safety, updated hotkeys (unchanged), and the macro roadmap (recording, fixed-position steps, key chords, per-step editing) as future work — not shipped features.
-- [ ] Bump version to 1.1.0 in both places; keep them in sync.
+- [x] Document: responsive layout, what lives in Advanced, macro steps/loops/safety, updated hotkeys (unchanged), and the macro roadmap (recording, fixed-position steps, key chords, per-step editing) as future work — not shipped features.
+- [x] Bump version to 1.1.0 in both places; keep them in sync.
 
 ### Task 6: Sensitive-information and log audit (gate)
 
 **Files:** read-only audit; fix-ups only in `.gitignore` if needed
 
-- [ ] Grep source+tests+docs for: API keys/secrets/passwords/tokens patterns (`ghp_`, `github_pat_`, `sk-`, `AKIA`, `BEGIN ... PRIVATE KEY`, `api_key`, `secret`, `password=`), personal absolute paths (`C:\Users\`, usernames), home-directory strings.
-- [ ] Inventory logging: list every `logging.*` / `print` call site; confirm only counts/errors are logged, never typed content, coordinates of user activity beyond macro MoveSteps the user created, or secrets.
-- [ ] Confirm no `*.log`, `.env*`, `*.lock`, screenshots, `dist/`, `build/`, caches are tracked (`git ls-files`); extend `.gitignore` if any gap.
-- [ ] Inspect full `git diff` of uncommitted work; **stop and report if anything sensitive is found — do not push.**
+- [x] Grep source+tests+docs for: API keys/secrets/passwords/tokens patterns (`ghp_`, `github_pat_`, `sk-`, `AKIA`, `BEGIN ... PRIVATE KEY`, `api_key`, `secret`, `password=`), personal absolute paths (`C:\Users\`, usernames), home-directory strings.
+- [x] Inventory logging: list every `logging.*` / `print` call site; confirm only counts/errors are logged, never typed content, coordinates of user activity beyond macro MoveSteps the user created, or secrets.
+- [x] Confirm no `*.log`, `.env*`, `*.lock`, screenshots, `dist/`, `build/`, caches are tracked (`git ls-files`); extend `.gitignore` if any gap.
+- [x] Inspect full `git diff` of uncommitted work; **stop and report if anything sensitive is found — do not push.**
 
 ### Task 7: Commit enhancements and push to GitHub
 
 **Files:** repository state only
 
-- [ ] Run full verification: `python -m pytest -q`, `python -m ruff check .`, `python -m ruff format --check .`, rebuilt PyInstaller smoke test optional if time permits (exe launch check).
-- [ ] Commit enhancements: `feat(gui): add compact responsive layout and macro runner` (conventional, no PII/secrets in message).
-- [ ] `gh repo view fadiuniv1/steadyclick` — if absent, `gh repo create fadiuniv1/steadyclick --private --source=. --push` (private by default; user can flip visibility). If present, add remote and push `main`.
-- [ ] Verify: `git status` clean, `gh repo view` shows the repo, `git ls-remote origin` matches local HEAD.
-- [ ] Relaunch installed SteadyClick so the user sees the new GUI; report repo URL + commit hashes.
+- [x] Run full verification: `python -m pytest -q`, `python -m ruff check .`, `python -m ruff format --check .`, rebuilt PyInstaller smoke test optional if time permits (exe launch check).
+- [x] Commit enhancements: `feat(gui): add compact responsive layout and macro runner` (conventional, no PII/secrets in message).
+- [x] `gh repo view fadiuniv1/steadyclick` — if absent, `gh repo create fadiuniv1/steadyclick --private --source=. --push` (private by default; user can flip visibility). If present, add remote and push `main`.
+- [x] Verify: `git status` clean, `gh repo view` shows the repo, `git ls-remote origin` matches local HEAD.
+- [x] Relaunch installed SteadyClick so the user sees the new GUI; report repo URL + commit hashes.
 
 ## Execution order
 

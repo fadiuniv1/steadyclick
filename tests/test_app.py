@@ -96,6 +96,20 @@ def test_shutdown_unregisters_and_saves(rig, tmp_path):
     assert saved.interval_ms == 250
 
 
+def test_f12_panic_stops_macro_too(rig):
+    controller, mouse, listener = rig
+    from steadyclick.core.macro import ClickStep, DelayStep, Macro
+
+    macro = Macro("slow", steps=(DelayStep(5000), ClickStep()))
+    assert controller.macro_runner.start(macro)
+    import time
+
+    time.sleep(0.15)
+    listener.callbacks["<f12>"]()
+    assert wait_until(lambda: controller.macro_runner.snapshot().state.value == "stopped")
+    assert mouse.count == 0
+
+
 def test_cli_parser_defaults_and_bounds():
     args = build_parser().parse_args([])
     assert args.cli is False

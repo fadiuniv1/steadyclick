@@ -16,6 +16,8 @@ from PySide6.QtWidgets import QApplication, QMessageBox
 from steadyclick.core.clicker import Clicker, ClickerConfig
 from steadyclick.core.config import AppConfig, load_config, save_config
 from steadyclick.core.hotkeys import HotkeyManager
+from steadyclick.core.keyboard import create_keyboard
+from steadyclick.core.macro import MacroRunner
 from steadyclick.core.mouse import create_mouse
 from steadyclick.core.safety import STEP_MS
 from steadyclick.core.state import ClickerSnapshot
@@ -58,6 +60,7 @@ class SteadyClickApp(QObject):
         config: AppConfig | None = None,
         config_path: Path | None = None,
         mouse=None,
+        keyboard=None,
         hotkey_factory=None,
         parent=None,
     ) -> None:
@@ -69,8 +72,10 @@ class SteadyClickApp(QObject):
         self.bridge.snapshot.connect(self._on_snapshot)
         self.bridge.quit_requested.connect(self.shutdown)
 
-        self.clicker = Clicker(mouse or create_mouse(), on_snapshot=self.bridge.snapshot.emit)
-        self.window = MainWindow(self.config, self.clicker)
+        mouse_adapter = mouse or create_mouse()
+        self.clicker = Clicker(mouse_adapter, on_snapshot=self.bridge.snapshot.emit)
+        self.macro_runner = MacroRunner(mouse_adapter, keyboard or create_keyboard())
+        self.window = MainWindow(self.config, self.clicker, macro_runner=self.macro_runner)
         # Sync the core with saved settings so hotkey-only speed changes
         # start from the values the window shows.
         self.clicker.set_interval(self.config.interval_ms)
@@ -83,7 +88,7 @@ class SteadyClickApp(QObject):
 
         self.tray = TrayIcon(self)
         self.tray.toggle_requested.connect(self._toggle_from_hotkey)
-        self.tray.panic_requested.connect(self.clicker.panic_stop)
+        self.tray.panic_requested.connect(self._panic_stop_all)
         self.tray.settings_requested.connect(self.open_settings)
         self.tray.quit_requested.connect(self.shutdown)
         self.tray.show_requested.connect(self._show_window)
@@ -133,12 +138,20 @@ class SteadyClickApp(QObject):
     def _hotkey_callbacks(self) -> dict:
         return {
             "toggle": self._toggle_from_hotkey,
-            "panic": self.clicker.panic_stop,
+            "panic": self._panic_stop_all,
             "slower": lambda: self.clicker.adjust_interval(STEP_MS),
             "faster": lambda: self.clicker.adjust_interval(-STEP_MS),
             "reset": self.clicker.reset_interval,
             "quit": self.bridge.quit_requested.emit,
         }
+
+    def _panic_stop_all(self) -> None:
+        """Emergency stop: halt clicking *and* any running macro."""
+        self.clicker.panic_stop()
+        self.macro_runner.panic_stop()
+        window = getattr(self, "window", None)
+        if window is not None:
+            window._update_macro_status()
 
     def _toggle_from_hotkey(self) -> None:
         if self.clicker.snapshot().is_running:
@@ -247,6 +260,7 @@ class SteadyClickApp(QObject):
         with contextlib.suppress(Exception):
             self._save_config_now()
         self.hotkeys.unregister_all()
+        self.macro_runner.shutdown()
         self.clicker.shutdown()
         self.tray.hide()
         self.window.prepare_to_quit()

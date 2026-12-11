@@ -14,6 +14,7 @@ from steadyclick.core.state import MouseButton
 class Mouse(Protocol):
     def click(self, button: MouseButton) -> None: ...
     def release(self, button: MouseButton) -> None: ...
+    def move(self, x: int, y: int) -> None: ...
 
 
 class PynputMouse:
@@ -35,6 +36,10 @@ class PynputMouse:
     def release(self, button: MouseButton) -> None:
         with self._lock, contextlib.suppress(Exception):
             self._controller.release(self._buttons[button])
+
+    def move(self, x: int, y: int) -> None:
+        with self._lock:
+            self._controller.position = (int(x), int(y))
 
 
 _FLAGS = {
@@ -67,6 +72,10 @@ class WindowsMouse:
     def release(self, button: MouseButton) -> None:
         with self._lock, contextlib.suppress(Exception):
             self._send(button, False)
+
+    def move(self, x: int, y: int) -> None:
+        with self._lock:
+            self._user32.SetCursorPos(int(x), int(y))
 
 
 def create_mouse() -> Mouse:

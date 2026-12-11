@@ -71,6 +71,31 @@ emergency-stop button in the window and tray always works.
 - **Jitter:** randomly vary each interval by up to ±N ms (default 0).
 - **Tray:** optionally keep running in the tray when the window closes.
 
+### Layout: Basic vs Advanced
+
+The window opens small (600×660, minimum 520×480) and scrolls if you make
+it smaller — controls are never clipped. Everyday controls (start/stop,
+interval, mouse button, click/time limits, stats) are always visible.
+Less-used options live under the collapsed **Advanced** section: jitter,
+the target-window focus guard, the hotkey summary, safety notes, and
+the macro panel.
+
+### Macros
+
+Under **Advanced → Macro steps** you can build a short sequence:
+
+- **Add click step** — clicks the currently selected mouse button when
+  that step runs.
+- **Add delay step** — waits the chosen number of milliseconds
+  (interruptible by Stop now / F12).
+- **Repeat** — runs the whole sequence 1–1000 times (hard cap).
+- **Run macro / Stop macro** — explicit start only; errors, panic, and
+  app shutdown always halt it and release pressed inputs.
+
+This is the macro foundation. Planned next (see the plan in
+`docs/superpowers/plans/`): recording steps from live input, fixed-position
+click steps, key chords, step reordering/editing, and saved macro profiles.
+
 ## Command line
 
 The same core engine, without the window:
@@ -111,7 +136,8 @@ With `uv`: `uv sync`, then `uv run pytest`, `uv run steadyclick`.
 
 ```text
 src/steadyclick/
-  core/       config, safety limits, click scheduler, hotkeys, mouse adapters
+  core/       config, safety limits, click scheduler, macro runner, hotkeys,
+              mouse/keyboard adapters
   platform/   OS helpers (Windows foreground window)
   ui/         main window, settings dialog, hotkey recorder, tray, theme
   app.py      wiring: single instance, theme, persistence, safe shutdown

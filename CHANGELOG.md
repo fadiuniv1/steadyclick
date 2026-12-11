@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.1.0
+
+- Compact, responsive GUI: the window now opens at 600×660, shrinks to
+  520×480, and scrolls instead of clipping controls at small sizes.
+- Basic vs Advanced layout: everyday controls stay visible; jitter,
+  target-focus guard, hotkey summary, safety notes, and macros live under
+  an **Advanced** section that starts collapsed.
+- Macro foundation: build a step list (click steps using the chosen mouse
+  button, timed delay steps), set a repeat count (1–1000, hard-capped),
+  and run/stop it. The emergency stop (button, F12, tray) halts macros too.
+  Macros never auto-start and stop on errors, limits, or panic.
+- Enhancement plan recorded in
+  `docs/superpowers/plans/2026-12-11-compact-gui-macro-expansion-plan.md`.
+
 ## 1.0.0
 
 First release.
