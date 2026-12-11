@@ -352,6 +352,55 @@ def test_macro_profile_overwrite_and_delete(rig, qtbot):
     assert window.macro_profile_combo.findText("demo") < 0
 
 
+def test_macro_add_fixed_click_uses_spins_and_radio(rig, qtbot):
+    mouse, _, window = rig
+    from steadyclick.core.macro import ClickStep
+
+    window.advanced_section.set_expanded(True)
+    window.button_right.setChecked(True)
+    window.macro_x_spin.setValue(120)
+    window.macro_y_spin.setValue(340)
+    window.macro_add_fixed_click.click()
+    assert window.macro_steps() == (ClickStep(MouseButton.RIGHT, x=120, y=340),)
+    assert mouse.count == 0  # adding never clicks
+
+
+def test_macro_from_cursor_fills_spins_without_clicking(rig, qtbot):
+    mouse, _, window = rig
+    window.advanced_section.set_expanded(True)
+    mouse.pos = (55, 66)
+    window.macro_cursor_button.click()
+    assert window.macro_x_spin.value() == 55
+    assert window.macro_y_spin.value() == 66
+    assert mouse.count == 0
+    assert window.macro_steps() == ()
+
+
+def test_macro_list_supports_drag_reorder(rig, qtbot):
+    from PySide6.QtWidgets import QAbstractItemView
+
+    _, _, window = rig
+    from steadyclick.core.macro import ClickStep, DelayStep
+
+    window.advanced_section.set_expanded(True)
+    window.button_left.setChecked(True)
+    window.macro_add_click.click()
+    window.macro_add_delay.click()
+    window.button_right.setChecked(True)
+    window.macro_add_click.click()
+    assert window.macro_step_list.dragDropMode() == QAbstractItemView.DragDropMode.InternalMove
+
+    # Simulate a drag: move the first visible row to the end, then sync.
+    item = window.macro_step_list.takeItem(0)
+    window.macro_step_list.insertItem(2, item)
+    window._macro_sync_from_list()
+    assert window.macro_steps() == (
+        DelayStep(250),
+        ClickStep(MouseButton.RIGHT),
+        ClickStep(MouseButton.LEFT),
+    )
+
+
 def test_macro_profile_empty_name_rejected(rig, qtbot):
     _, _, window = rig
     window.advanced_section.set_expanded(True)

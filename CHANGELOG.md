@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.3.0
+
+- Fixed-position click steps: click at explicit X/Y coordinates (type
+  them or use **From cursor**), with the currently selected mouse button.
+  Profiles saved before this release still load as current-position clicks.
+- Drag-and-drop reordering of macro steps (in addition to Move up/down).
+- Enhancement + release plan recorded in
+  `docs/superpowers/plans/2026-12-11-fixed-position-dnd-release-plan.md`.
+  This cycle ran manually following `docs/automation/runbook.md`; the
+  scheduled automation's first run is Sunday 2026-12-13 02:00.
+
 ## 1.2.0
 
 - Macro step editing: move steps up/down, and edit the selected step in

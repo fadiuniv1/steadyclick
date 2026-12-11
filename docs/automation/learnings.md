@@ -21,3 +21,20 @@ generalises.
 - Next queue item: macro recording with privacy safeguards (see
   runbook), or fixed-position click steps if recording needs more
   design discussion.
+
+## 2026-12-11 — Manual run of the runbook (automation due 2026-12-13)
+
+- Shipped queue items 2 (fixed-position click steps) and 4
+  (drag-and-drop reorder) as 1.3.0, then a GitHub Release with a zip.
+- Queue item 1 (recording) deferred again per the runbook doubt
+  clause: it needs its own privacy-focused plan (visible indicator,
+  explicit start/stop, no typed-content capture) rather than being
+  rushed into a release cycle.
+- Schedule clarity lesson: the user expected a run inside the creating
+  session. The automation is weekly Sundays 02:00 (first due
+  2026-12-13, runCount 0 until then); manual cycles should say so
+  plainly and execute the same runbook instead of implying a run
+  happened.
+- `ctypes.wintypes` is not auto-loaded by `import ctypes` — caught by
+  a live adapter smoke check, not by the fake-based tests. Keep
+  smoke-checking real adapters when touching them.

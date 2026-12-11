@@ -12,6 +12,7 @@ from dataclasses import replace
 from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtGui import QCloseEvent
 from PySide6.QtWidgets import (
+    QAbstractItemView,
     QButtonGroup,
     QCheckBox,
     QComboBox,
@@ -21,6 +22,7 @@ from PySide6.QtWidgets import (
     QLabel,
     QLineEdit,
     QListWidget,
+    QListWidgetItem,
     QMainWindow,
     QMessageBox,
     QPushButton,
@@ -361,6 +363,9 @@ class MainWindow(QMainWindow):
 
         self.macro_step_list = QListWidget(self, objectName="macroStepList")
         self.macro_step_list.setMaximumHeight(110)
+        self.macro_step_list.setDragDropMode(QAbstractItemView.DragDropMode.InternalMove)
+        self.macro_step_list.setDefaultDropAction(Qt.DropAction.MoveAction)
+        self.macro_step_list.model().rowsMoved.connect(lambda *_a: self._macro_sync_from_list())
         layout.addWidget(self.macro_step_list)
 
         row = QHBoxLayout()
@@ -381,6 +386,34 @@ class MainWindow(QMainWindow):
         row.addWidget(self.macro_add_delay)
         row.addStretch(1)
         layout.addLayout(row)
+
+        fixed_row = QHBoxLayout()
+        fixed_label = QLabel("Fixed click:", self)
+        self.macro_x_spin = QSpinBox(self, objectName="macroXSpin")
+        self.macro_x_spin.setRange(0, 100_000)
+        self.macro_x_spin.setPrefix("X ")
+        self.macro_x_spin.setMinimumHeight(32)
+        self.macro_x_spin.setMinimumWidth(100)
+        self.macro_y_spin = QSpinBox(self, objectName="macroYSpin")
+        self.macro_y_spin.setRange(0, 100_000)
+        self.macro_y_spin.setPrefix("Y ")
+        self.macro_y_spin.setMinimumHeight(32)
+        self.macro_y_spin.setMinimumWidth(100)
+        self.macro_cursor_button = QPushButton("From cursor", self, objectName="macroCursorButton")
+        self.macro_cursor_button.setMinimumHeight(32)
+        self.macro_cursor_button.clicked.connect(self._macro_use_cursor_position)
+        self.macro_add_fixed_click = QPushButton(
+            "Add fixed click", self, objectName="macroAddFixedClick"
+        )
+        self.macro_add_fixed_click.setMinimumHeight(32)
+        self.macro_add_fixed_click.clicked.connect(self._macro_add_fixed_click_step)
+        fixed_row.addWidget(fixed_label)
+        fixed_row.addWidget(self.macro_x_spin)
+        fixed_row.addWidget(self.macro_y_spin)
+        fixed_row.addWidget(self.macro_cursor_button)
+        fixed_row.addWidget(self.macro_add_fixed_click)
+        fixed_row.addStretch(1)
+        layout.addLayout(fixed_row)
 
         edit_row = QHBoxLayout()
         self.macro_move_up = QPushButton("Move up", self, objectName="macroMoveUp")
@@ -481,9 +514,23 @@ class MainWindow(QMainWindow):
     def _macro_refresh_list(self, select_row: int | None = None) -> None:
         self.macro_step_list.clear()
         for step in self._macro_steps:
-            self.macro_step_list.addItem(step.describe())
+            item = QListWidgetItem(step.describe())
+            item.setData(Qt.ItemDataRole.UserRole, step)
+            self.macro_step_list.addItem(item)
         if select_row is not None and 0 <= select_row < len(self._macro_steps):
             self.macro_step_list.setCurrentRow(select_row)
+        self._macro_on_selection_changed()
+
+    def _macro_sync_from_list(self) -> None:
+        """Adopt the visible list order after a drag-and-drop move."""
+        steps = []
+        for row in range(self.macro_step_list.count()):
+            step = self.macro_step_list.item(row).data(Qt.ItemDataRole.UserRole)
+            if step is None:
+                return  # unexpected item without a step; keep current order
+            steps.append(step)
+        if len(steps) == len(self._macro_steps):
+            self._macro_steps = steps
         self._macro_on_selection_changed()
 
     def _selected_step_index(self) -> int:
@@ -571,14 +618,27 @@ class MainWindow(QMainWindow):
         else:
             self.macro_status_label.setText("No profile selected to delete.")
 
+    def _selected_button(self) -> MouseButton:
+        checked = self._button_group.checkedButton()
+        if checked is None:
+            return MouseButton.LEFT
+        return MouseButton.from_value(checked.property("mouseButton"))
+
     def _macro_add_click_step(self) -> None:
-        button = (
-            MouseButton.from_value(self._button_group.checkedButton().property("mouseButton"))
-            if self._button_group.checkedButton() is not None
-            else MouseButton.LEFT
-        )
-        self._macro_steps.append(ClickStep(button))
+        self._macro_steps.append(ClickStep(self._selected_button()))
         self._macro_refresh_list(select_row=len(self._macro_steps) - 1)
+
+    def _macro_add_fixed_click_step(self) -> None:
+        step = ClickStep(
+            self._selected_button(), x=self.macro_x_spin.value(), y=self.macro_y_spin.value()
+        )
+        self._macro_steps.append(step)
+        self._macro_refresh_list(select_row=len(self._macro_steps) - 1)
+
+    def _macro_use_cursor_position(self) -> None:
+        x, y = self.macro_runner.mouse_position()
+        self.macro_x_spin.setValue(x)
+        self.macro_y_spin.setValue(y)
 
     def _macro_add_delay_step(self) -> None:
         self._macro_steps.append(DelayStep(self.macro_delay_spin.value()))

@@ -39,11 +39,24 @@ class MacroState(StrEnum):
 @dataclass(frozen=True, slots=True)
 class ClickStep:
     button: MouseButton = MouseButton.LEFT
+    x: int | None = None
+    y: int | None = None
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "button", MouseButton.from_value(self.button))
+        if (self.x is None) != (self.y is None):
+            raise ValueError("A fixed-position click needs both x and y.")
+        if self.x is not None:
+            object.__setattr__(self, "x", _clamp_int(self.x, 0, HARD_MAX_COORD, 0))
+            object.__setattr__(self, "y", _clamp_int(self.y, 0, HARD_MAX_COORD, 0))
+
+    @property
+    def is_fixed(self) -> bool:
+        return self.x is not None
 
     def describe(self) -> str:
+        if self.is_fixed:
+            return f"Click {self.button.value} at ({self.x}, {self.y})"
         return f"Click {self.button.value}"
 
 
@@ -87,7 +100,11 @@ MacroStep = ClickStep | KeyStep | DelayStep | MoveStep
 
 def step_to_dict(step) -> dict:
     if isinstance(step, ClickStep):
-        return {"type": "click", "button": step.button.value}
+        data = {"type": "click", "button": step.button.value}
+        if step.is_fixed:
+            data["x"] = step.x
+            data["y"] = step.y
+        return data
     if isinstance(step, KeyStep):
         return {"type": "key", "spec": step.spec}
     if isinstance(step, DelayStep):
@@ -102,7 +119,11 @@ def step_from_dict(data) -> MacroStep:
         raise ValueError(f"Macro step must be an object, got {type(data).__name__}.")
     kind = data.get("type")
     if kind == "click":
-        return ClickStep(MouseButton.from_value(data.get("button")))
+        return ClickStep(
+            MouseButton.from_value(data.get("button")),
+            x=data.get("x"),
+            y=data.get("y"),
+        )
     if kind == "key":
         spec = data.get("spec")
         if not isinstance(spec, str) or not spec.strip():
@@ -206,6 +227,10 @@ class MacroRunner:
                 last_error=self._last_error,
             )
 
+    def mouse_position(self) -> tuple[int, int]:
+        """Current mouse position (for the panel's From-cursor helper)."""
+        return self._mouse.position()
+
     def _notify(self) -> None:
         if self._on_snapshot is not None:
             with suppress(Exception):
@@ -282,6 +307,8 @@ class MacroRunner:
         """Execute one step. Returns False if a stop was requested mid-step."""
         if isinstance(step, ClickStep):
             self._last_button = step.button
+            if step.is_fixed:
+                self._mouse.move(step.x, step.y)
             self._mouse.click(step.button)
         elif isinstance(step, KeyStep):
             self._keyboard.tap(step.spec)

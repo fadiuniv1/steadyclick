@@ -86,9 +86,15 @@ Under **Advanced → Macro steps** you can build a short sequence:
 
 - **Add click step** — clicks the currently selected mouse button when
   that step runs.
+- **Add fixed click** — clicks at explicit X/Y coordinates: type them, or
+  move the mouse where you want it and press **From cursor**. The step
+  moves the mouse there first, every run. Coordinates are clamped to
+  0–100000; profiles saved by earlier versions (no coordinates) still
+  load as current-position clicks.
 - **Add delay step** — waits the chosen number of milliseconds
   (interruptible by Stop now / F12).
-- **Move up / Move down** — reorder the selected step.
+- **Move up / Move down** — reorder the selected step. You can also drag
+  steps in the list to reorder them.
 - **Apply edit** — edit the selected step in place: set a delay step's
   milliseconds with the edit spin box, or change a click step's button
   with the mouse-button radios above.

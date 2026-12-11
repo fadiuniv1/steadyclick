@@ -30,12 +30,20 @@ class FakeMouse:
         self.released: list[MouseButton] = []
         self.click_times: list[float] = []
         self.moves: list[tuple[int, int]] = []
+        self.events: list[tuple] = []
+        self.pos: tuple[int, int] = (0, 0)
         self.fail_after = fail_after
         self._calls = 0
 
     def move(self, x: int, y: int) -> None:
         with self._lock:
             self.moves.append((x, y))
+            self.events.append(("move", x, y))
+            self.pos = (x, y)
+
+    def position(self) -> tuple[int, int]:
+        with self._lock:
+            return self.pos
 
     def click(self, button: MouseButton) -> None:
         with self._lock:
@@ -44,6 +52,7 @@ class FakeMouse:
                 raise RuntimeError("synthetic mouse failure")
             self.clicks.append(button)
             self.click_times.append(time.monotonic())
+            self.events.append(("click", button))
 
     def release(self, button: MouseButton) -> None:
         with self._lock:

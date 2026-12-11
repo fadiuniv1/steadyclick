@@ -155,6 +155,48 @@ def test_macro_from_dict_clamps_numbers():
     assert (macro.steps[1].x, macro.steps[1].y) == (0, 100_000)
 
 
+def test_fixed_click_step_round_trip_and_describe():
+    from steadyclick.core.macro import step_from_dict, step_to_dict
+
+    step = ClickStep(MouseButton.RIGHT, x=120, y=340)
+    assert step_from_dict(step_to_dict(step)) == step
+    assert "120" in step.describe() and "340" in step.describe()
+    # Old format without coords loads as a current-position click.
+    legacy = step_from_dict({"type": "click", "button": "left"})
+    assert legacy == ClickStep(MouseButton.LEFT)
+    assert legacy.x is None and legacy.y is None
+
+
+def test_fixed_click_validation_and_clamping():
+    with pytest.raises(ValueError):
+        ClickStep(x=10)  # y missing
+    with pytest.raises(ValueError):
+        ClickStep(y=10)  # x missing
+    step = ClickStep(x=-5, y=10**9)
+    assert (step.x, step.y) == (0, 100_000)
+
+
+def test_runner_moves_before_fixed_click(rig):
+    runner, mouse, _ = rig
+    macro = Macro("fixed", steps=(ClickStep(MouseButton.RIGHT, x=10, y=20),), loops=2)
+    assert runner.start(macro)
+    assert wait_until(lambda: runner.snapshot().state is MacroState.STOPPED)
+    assert mouse.events == [
+        ("move", 10, 20),
+        ("click", MouseButton.RIGHT),
+        ("move", 10, 20),
+        ("click", MouseButton.RIGHT),
+    ]
+
+
+def test_runner_current_position_click_does_not_move(rig):
+    runner, mouse, _ = rig
+    assert runner.start(Macro("here", steps=(ClickStep(),)))
+    assert wait_until(lambda: runner.snapshot().state is MacroState.STOPPED)
+    assert mouse.moves == []
+    assert mouse.clicks == [MouseButton.LEFT]
+
+
 def test_macro_from_dict_rejects_garbage():
     from steadyclick.core.macro import step_from_dict
 

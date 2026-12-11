@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import contextlib
 import ctypes
+import ctypes.wintypes
 import sys
 import threading
 from typing import Protocol
@@ -15,6 +16,7 @@ class Mouse(Protocol):
     def click(self, button: MouseButton) -> None: ...
     def release(self, button: MouseButton) -> None: ...
     def move(self, x: int, y: int) -> None: ...
+    def position(self) -> tuple[int, int]: ...
 
 
 class PynputMouse:
@@ -40,6 +42,11 @@ class PynputMouse:
     def move(self, x: int, y: int) -> None:
         with self._lock:
             self._controller.position = (int(x), int(y))
+
+    def position(self) -> tuple[int, int]:
+        with self._lock:
+            x, y = self._controller.position
+            return int(x), int(y)
 
 
 _FLAGS = {
@@ -76,6 +83,11 @@ class WindowsMouse:
     def move(self, x: int, y: int) -> None:
         with self._lock:
             self._user32.SetCursorPos(int(x), int(y))
+
+    def position(self) -> tuple[int, int]:
+        point = ctypes.wintypes.POINT()
+        self._user32.GetCursorPos(ctypes.byref(point))
+        return int(point.x), int(point.y)
 
 
 def create_mouse() -> Mouse:
