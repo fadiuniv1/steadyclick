@@ -35,6 +35,17 @@ def clamp_region_to_screen(region: Region, screen_rect: Region) -> Region | None
     return (left, top, right - left, bottom - top)
 
 
+def load_image_frame(path) -> ScreenFrame:
+    """Load a template PNG/JPG from disk into a ScreenFrame (origin 0,0)."""
+    from PySide6.QtGui import QImage
+
+    image = QImage(str(path))
+    if image.isNull():
+        raise RuntimeError(f"Could not load template image: {path}")
+    pixels = pixels_from_qimage(image)
+    return ScreenFrame(image.width(), image.height(), pixels)
+
+
 def pixels_from_qimage(image) -> tuple[RGB, ...]:
     """Convert a QImage to row-major RGB tuples, honoring bytesPerLine padding."""
     from PySide6.QtGui import QImage

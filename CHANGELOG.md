@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.8.0
+
+- **Image picker (template matching):** in the Builder, switch a
+  find step to *Image template* mode, Pick image over an object, and
+  the macro clicks that image wherever it appears in its scan box.
+  Similarity threshold, click-point choice (center / top-left / custom
+  offset), and skip-or-stop on miss. Test scan draws the best-match
+  rectangle and score without clicking. Templates are stored as small
+  PNGs in a local per-user `templates/` folder (never synced/logged);
+  the screenshot itself is never saved.
+- The find inspector now scrolls instead of compressing, so color and
+  image controls never overlap in the Builder.
+- Plan: `docs/superpowers/plans/2026-12-11-macro-builder-popup-plan.md`
+  (image-picker sketch) and the runbook roadmap.
+
 ## 1.7.1
 
 - Builder edits are now incremental: inspector changes update only the

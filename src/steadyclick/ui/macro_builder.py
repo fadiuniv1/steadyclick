@@ -7,6 +7,7 @@ inside it — never starts a macro or a click.
 
 from __future__ import annotations
 
+import time
 from dataclasses import replace
 
 from PySide6.QtCore import Qt, Signal
@@ -25,6 +26,7 @@ from PySide6.QtWidgets import (
     QComboBox,
     QDialog,
     QDialogButtonBox,
+    QFrame,
     QHBoxLayout,
     QInputDialog,
     QLabel,
@@ -32,6 +34,7 @@ from PySide6.QtWidgets import (
     QListWidget,
     QListWidgetItem,
     QPushButton,
+    QScrollArea,
     QSpinBox,
     QStackedWidget,
     QVBoxLayout,
@@ -43,6 +46,7 @@ from steadyclick.core.macro import (
     ClickStep,
     DelayStep,
     FindColorStep,
+    ImageMatchStep,
     KeyStep,
     MacroRunner,
     MoveStep,
@@ -52,7 +56,7 @@ from steadyclick.core.macro import (
 from steadyclick.core.mouse import create_mouse
 from steadyclick.core.pixels import ScreenFrame, extract_palette
 from steadyclick.core.profiles import MacroStore
-from steadyclick.core.screen import QtScreenCapture
+from steadyclick.core.screen import QtScreenCapture, load_image_frame
 from steadyclick.core.state import MouseButton
 
 BUTTONS = (
@@ -63,6 +67,8 @@ BUTTONS = (
 
 
 def step_icon(step) -> str:
+    if isinstance(step, ImageMatchStep):
+        return "🖼"
     if isinstance(step, FindColorStep):
         return "🎨"
     if isinstance(step, ClickStep):
@@ -74,6 +80,23 @@ def step_icon(step) -> str:
     if isinstance(step, MoveStep):
         return "➡"
     return "•"
+
+
+def _frame_to_qimage(frame: ScreenFrame) -> QImage:
+    image = QImage(frame.width, frame.height, QImage.Format.Format_RGB888)
+    view = image.bits()
+    raw = bytearray(bytes(view))
+    stride = image.bytesPerLine()
+    for y in range(frame.height):
+        row_start = y * frame.width
+        dest = y * stride
+        raw[dest : dest + frame.width * 3] = bytes(
+            channel
+            for pixel in frame.pixels[row_start : row_start + frame.width]
+            for channel in pixel
+        )
+    view[:] = bytes(raw)
+    return image
 
 
 class ThumbnailCanvas(QWidget):
@@ -93,10 +116,11 @@ class ThumbnailCanvas(QWidget):
             "Screenshot thumbnail with object and scan boxes. "
             "Click a pixel to add its color to the palette."
         )
-        self.setMinimumHeight(170)
+        self.setMinimumHeight(130)
         self._frame: ScreenFrame | None = None
         self._scan_region: tuple[int, int, int, int] | None = None
         self._match_global: tuple[int, int] | None = None
+        self._match_rect: tuple[int, int, int, int] | None = None
         self._display_rect = None  # (x, y, w, h) of the scaled pixmap
 
     def set_frame(
@@ -104,10 +128,12 @@ class ThumbnailCanvas(QWidget):
         frame: ScreenFrame | None,
         scan_region: tuple[int, int, int, int] | None = None,
         match_global: tuple[int, int] | None = None,
+        match_rect: tuple[int, int, int, int] | None = None,
     ) -> None:
         self._frame = frame
         self._scan_region = scan_region
         self._match_global = match_global
+        self._match_rect = match_rect
         self.update()
 
     def _pixmap(self) -> QPixmap | None:
@@ -174,6 +200,17 @@ class ThumbnailCanvas(QWidget):
             x1, y1 = self._to_display(lx + lw, ly + lh)
             painter.setPen(QPen(QColor("#F0A028"), 2))
             painter.drawRect(int(x0), int(y0), max(1, int(x1 - x0)), max(1, int(y1 - y0)))
+        # Best-match rectangle (red) when a template search ran.
+        if self._match_rect is not None:
+            frame = self._frame
+            scale = frame.pixel_scale or 1.0
+            rx, ry, rw, rh = self._match_rect
+            x0, y0 = self._to_display((rx - frame.origin_x) * scale, (ry - frame.origin_y) * scale)
+            x1, y1 = self._to_display(
+                (rx + rw - frame.origin_x) * scale, (ry + rh - frame.origin_y) * scale
+            )
+            painter.setPen(QPen(QColor("#FF3B30"), 2))
+            painter.drawRect(int(x0), int(y0), max(1, int(x1 - x0)), max(1, int(y1 - y0)))
         # Match marker (red crosshair).
         if self._match_global is not None:
             frame = self._frame
@@ -233,6 +270,9 @@ class MacroBuilderDialog(QDialog):
         self._find_palette_dirty = False
         self._find_frame: ScreenFrame | None = None
         self._find_match: tuple[int, int] | None = None
+        self._find_match_rect: tuple[int, int, int, int] | None = None
+        self._image_template_name: str = ""
+        self._image_dirty = False
 
         root = QHBoxLayout(self)
         root.setContentsMargins(12, 12, 12, 12)
@@ -474,6 +514,60 @@ class MacroBuilderDialog(QDialog):
         self.find_canvas.pixel_clicked.connect(self._find_canvas_clicked)
         layout.addWidget(self.find_canvas)
 
+        mode_row = QHBoxLayout()
+        mode_row.addWidget(QLabel("Match by:", self))
+        self.find_mode_combo = QComboBox(self, objectName="builderFindMode")
+        self.find_mode_combo.addItem("Colors palette", "color")
+        self.find_mode_combo.addItem("Image template", "image")
+        self.find_mode_combo.setMinimumHeight(32)
+        self.find_mode_combo.currentIndexChanged.connect(self._on_find_mode_changed)
+        mode_row.addWidget(self.find_mode_combo)
+        mode_row.addStretch(1)
+        layout.addLayout(mode_row)
+
+        self.find_image_group = QWidget(self)
+        image_layout = QVBoxLayout(self.find_image_group)
+        image_layout.setContentsMargins(0, 0, 0, 0)
+        image_layout.setSpacing(6)
+        image_row = QHBoxLayout()
+        self.find_pick_image_button = self._small_button("Pick image", "builderPickImage")
+        self.find_pick_image_button.setToolTip(
+            "Drag over the object to capture it as a template image."
+        )
+        self.find_pick_image_button.clicked.connect(self._find_pick_image)
+        self.find_template_preview = QLabel(self.find_image_group)
+        self.find_template_preview.setFixedSize(120, 70)
+        self.find_template_preview.setStyleSheet("border: 1px solid #5F6B68;")
+        self.find_template_label = QLabel(
+            "(no image picked)", self.find_image_group, objectName="sectionHint"
+        )
+        self.find_template_label.setWordWrap(True)
+        image_row.addWidget(self.find_pick_image_button)
+        image_row.addWidget(self.find_template_preview)
+        image_row.addWidget(self.find_template_label, 1)
+        image_layout.addLayout(image_row)
+        thresh_row = QHBoxLayout()
+        thresh_row.addWidget(QLabel("Similarity:", self))
+        self.find_threshold_spin = self._spin("builderFindThreshold", 50, 100, 90, "%")
+        thresh_row.addWidget(self.find_threshold_spin)
+        thresh_row.addWidget(QLabel("Click:", self))
+        self.find_click_at_combo = QComboBox(self, objectName="builderFindClickAt")
+        self.find_click_at_combo.addItem("Match center", "center")
+        self.find_click_at_combo.addItem("Top-left", "top_left")
+        self.find_click_at_combo.addItem("Custom offset", "custom")
+        self.find_click_at_combo.setMinimumHeight(32)
+        self.find_click_at_combo.currentIndexChanged.connect(lambda *_a: self._apply_inspector())
+        thresh_row.addWidget(self.find_click_at_combo)
+        self.find_offset_x_spin = self._spin("builderFindOffsetX", -100_000, 100_000)
+        self.find_offset_x_spin.setPrefix("OX ")
+        self.find_offset_y_spin = self._spin("builderFindOffsetY", -100_000, 100_000)
+        self.find_offset_y_spin.setPrefix("OY ")
+        thresh_row.addWidget(self.find_offset_x_spin)
+        thresh_row.addWidget(self.find_offset_y_spin)
+        thresh_row.addStretch(1)
+        image_layout.addLayout(thresh_row)
+        layout.addWidget(self.find_image_group)
+
         row = QHBoxLayout()
         self.find_pick_object_button = self._small_button("Pick object colors", "builderPickObject")
         self.find_pick_object_button.clicked.connect(self._find_pick_object)
@@ -488,7 +582,8 @@ class MacroBuilderDialog(QDialog):
         layout.addLayout(row)
 
         palette_row = QHBoxLayout()
-        palette_row.addWidget(QLabel("Palette:", self))
+        self.find_palette_label = QLabel("Palette:", self)
+        palette_row.addWidget(self.find_palette_label)
         self.find_palette_row = QWidget(self, objectName="builderPaletteRow")
         self.find_palette_layout = QHBoxLayout(self.find_palette_row)
         self.find_palette_layout.setContentsMargins(0, 0, 0, 0)
@@ -530,13 +625,22 @@ class MacroBuilderDialog(QDialog):
         self.find_not_found_combo.currentIndexChanged.connect(lambda *_a: self._apply_inspector())
         opt_row.addWidget(QLabel("Button:", self))
         opt_row.addWidget(self.find_button_combo)
-        opt_row.addWidget(QLabel("Tolerance:", self))
+        self.find_tolerance_label = QLabel("Tolerance:", self)
+        opt_row.addWidget(self.find_tolerance_label)
         opt_row.addWidget(self.find_tolerance_spin)
         opt_row.addStretch(1)
         layout.addLayout(opt_row)
         layout.addWidget(self.find_not_found_combo)
         layout.addStretch(1)
-        return page
+        # The find inspector is tall (canvas + palette + boxes); let it scroll
+        # inside the stack page instead of compressing/overlapping rows.
+        scroll = QScrollArea(self)
+        scroll.setObjectName("findInspectorScroll")
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.Shape.NoFrame)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        scroll.setWidget(page)
+        return scroll
 
     def _find_spin(self, prefix: str, value: int, lo: int = 0) -> QSpinBox:
         spin = self._spin(f"builderFind{prefix}", lo, 100_000, value)
@@ -659,7 +763,7 @@ class MacroBuilderDialog(QDialog):
 
     # -- inspector ---------------------------------------------------------------------
     def _page_for(self, step) -> int:
-        if isinstance(step, FindColorStep):
+        if isinstance(step, (FindColorStep, ImageMatchStep)):
             return 2
         if isinstance(step, DelayStep):
             return 3
@@ -690,7 +794,9 @@ class MacroBuilderDialog(QDialog):
         self._syncing = True
         try:
             self.inspector_stack.setCurrentIndex(self._page_for(step))
-            if isinstance(step, FindColorStep):
+            if isinstance(step, ImageMatchStep):
+                self._load_image_controls(step)
+            elif isinstance(step, FindColorStep):
                 self._load_find_controls(step)
             elif isinstance(step, DelayStep):
                 self.delay_spin.setValue(step.ms)
@@ -739,7 +845,7 @@ class MacroBuilderDialog(QDialog):
                     x=self.fixed_x_spin.value(),
                     y=self.fixed_y_spin.value(),
                 )
-            elif page == 2 and isinstance(step, FindColorStep):
+            elif page == 2 and isinstance(step, (FindColorStep, ImageMatchStep)):
                 self._apply_find_controls(index, step)
                 return  # find apply refreshes list itself on palette changes
             elif page == 3 and isinstance(step, DelayStep):
@@ -782,6 +888,23 @@ class MacroBuilderDialog(QDialog):
             self.find_h_spin.value(),
         )
 
+    def _set_find_mode_visibility(self, mode: str) -> None:
+        self.find_image_group.setVisible(mode == "image")
+        for widget in (
+            self.find_pick_object_button,
+            self.find_palette_row,
+            self.find_palette_label,
+            self.find_tolerance_label,
+            self.find_tolerance_spin,
+        ):
+            widget.setVisible(mode == "color")
+
+    def _on_find_mode_changed(self, _index: int = -1) -> None:
+        if self._syncing:
+            return
+        self._set_find_mode_visibility(str(self.find_mode_combo.currentData()))
+        self._apply_inspector()
+
     def _load_find_controls(self, step: FindColorStep) -> None:
         x, y, w, h = step.region
         self.find_x_spin.setValue(x)
@@ -791,18 +914,109 @@ class MacroBuilderDialog(QDialog):
         self.find_tolerance_spin.setValue(step.tolerance)
         self._set_combo(self.find_button_combo, step.button.value)
         self._set_combo(self.find_not_found_combo, step.on_not_found)
+        self._set_combo(self.find_mode_combo, "color")
+        self._set_find_mode_visibility("color")
         if not self._find_palette_dirty:
             self._find_palette = list(step.palette)
             self._refresh_find_swatches()
         self._refresh_canvas()
 
-    def _apply_find_controls(self, index: int, step: FindColorStep) -> None:
-        if self._find_palette_dirty and not self._find_palette:
-            self.status_label.setText("Palette is empty — capture colors first.")
+    def _load_image_controls(self, step: ImageMatchStep) -> None:
+        x, y, w, h = step.region
+        self.find_x_spin.setValue(x)
+        self.find_y_spin.setValue(y)
+        self.find_w_spin.setValue(w)
+        self.find_h_spin.setValue(h)
+        self.find_threshold_spin.setValue(int(round(step.threshold * 100)))
+        self._set_combo(self.find_button_combo, step.button.value)
+        self._set_combo(self.find_not_found_combo, step.on_not_found)
+        self._set_combo(self.find_click_at_combo, step.click_at)
+        self.find_offset_x_spin.setValue(step.offset_x)
+        self.find_offset_y_spin.setValue(step.offset_y)
+        self._update_offset_enabled()
+        self._set_combo(self.find_mode_combo, "image")
+        self._set_find_mode_visibility("image")
+        self._image_template_name = step.template
+        self._image_dirty = False
+        self.find_template_label.setText(step.template)
+        self._refresh_template_preview()
+        self._refresh_canvas()
+
+    def _update_offset_enabled(self) -> None:
+        custom = str(self.find_click_at_combo.currentData()) == "custom"
+        self.find_offset_x_spin.setEnabled(custom)
+        self.find_offset_y_spin.setEnabled(custom)
+
+    def _templates_dir(self):
+        return self._store.path.parent / "templates"
+
+    def _refresh_template_preview(self) -> None:
+        name = self._image_template_name
+        path = self._templates_dir() / name if name else None
+        if path is not None and path.exists():
+            try:
+                frame = load_image_frame(path)
+                pixmap = QPixmap.fromImage(_frame_to_qimage(frame)).scaled(
+                    self.find_template_preview.size(),
+                    Qt.AspectRatioMode.KeepAspectRatio,
+                    Qt.TransformationMode.SmoothTransformation,
+                )
+                self.find_template_preview.setPixmap(pixmap)
+                return
+            except Exception:
+                pass
+        self.find_template_preview.clear()
+
+    def _apply_find_controls(self, index: int, step) -> None:
+        mode = str(self.find_mode_combo.currentData())
+        if mode == "image":
+            template_name = self._image_template_name or (
+                step.template if isinstance(step, ImageMatchStep) else ""
+            )
+            if not template_name:
+                self.status_label.setText(
+                    "Pick an image first (Pick image), then it can be matched."
+                )
+                self._syncing = True
+                try:
+                    self._set_combo(self.find_mode_combo, "color")
+                finally:
+                    self._syncing = False
+                self._set_find_mode_visibility("color")
+                return
+            self._steps[index] = ImageMatchStep(
+                button=self._combo_button(self.find_button_combo),
+                region=self._find_region(),
+                template=template_name,
+                threshold=self.find_threshold_spin.value() / 100.0,
+                click_at=str(self.find_click_at_combo.currentData()),
+                offset_x=self.find_offset_x_spin.value(),
+                offset_y=self.find_offset_y_spin.value(),
+                on_not_found=str(self.find_not_found_combo.currentData()),
+            )
+            self._image_dirty = False
+            self._update_list_item(index)
+            self._update_offset_enabled()
+            self._refresh_canvas()
             return
-        palette = tuple(self._find_palette) if self._find_palette_dirty else step.palette
-        self._steps[index] = replace(
-            step,
+        # color mode
+        if isinstance(step, ImageMatchStep):
+            if not self._find_palette:
+                self.status_label.setText("Capture object colors first (Pick object colors).")
+                self._syncing = True
+                try:
+                    self._set_combo(self.find_mode_combo, "image")
+                finally:
+                    self._syncing = False
+                self._set_find_mode_visibility("image")
+                return
+            palette = tuple(self._find_palette)
+        else:
+            if self._find_palette_dirty and not self._find_palette:
+                self.status_label.setText("Palette is empty — capture colors first.")
+                return
+            palette = tuple(self._find_palette) if self._find_palette_dirty else step.palette
+        self._steps[index] = FindColorStep(
             button=self._combo_button(self.find_button_combo),
             region=self._find_region(),
             palette=palette,
@@ -813,8 +1027,46 @@ class MacroBuilderDialog(QDialog):
         self._update_list_item(index)
         self._refresh_canvas()
 
+    def _find_pick_image(self) -> None:
+        region = self._pick_region()
+        if region is None:
+            return
+        try:
+            frame = self._runner.capture_region(region)
+        except Exception as exc:
+            self.status_label.setText(f"Capture failed: {exc}")
+            return
+        name = self._save_template_frame(frame)
+        self._image_template_name = name
+        self._image_dirty = True
+        self._find_frame = frame
+        self._find_match = None
+        self._find_match_rect = None
+        self.find_template_label.setText(name)
+        self._refresh_template_preview()
+        self._syncing = True
+        try:
+            self._set_combo(self.find_mode_combo, "image")
+        finally:
+            self._syncing = False
+        self._set_find_mode_visibility("image")
+        self._refresh_canvas()
+        self.status_label.setText(
+            f"Picked image {name}. Set the scan box and threshold, then Test scan."
+        )
+        self._apply_inspector()
+
+    def _save_template_frame(self, frame) -> str:
+        directory = self._templates_dir()
+        directory.mkdir(parents=True, exist_ok=True)
+        name = f"template-{int(time.time() * 1000)}.png"
+        _frame_to_qimage(frame).save(str(directory / name), "PNG")
+        return name
+
     def _refresh_canvas(self) -> None:
-        self.find_canvas.set_frame(self._find_frame, self._find_region(), self._find_match)
+        self.find_canvas.set_frame(
+            self._find_frame, self._find_region(), self._find_match, self._find_match_rect
+        )
 
     def _find_pick_object(self) -> None:
         region = self._pick_region()
@@ -858,6 +1110,11 @@ class MacroBuilderDialog(QDialog):
         self._apply_inspector()
 
     def _find_canvas_clicked(self, frame_x: int, frame_y: int) -> None:
+        if str(self.find_mode_combo.currentData()) == "image":
+            self.status_label.setText(
+                "Switch to Colors mode to add palette colors from the canvas."
+            )
+            return
         if self._find_frame is None:
             return
         color = self._find_frame.pixel_at(frame_x, frame_y)
@@ -868,6 +1125,14 @@ class MacroBuilderDialog(QDialog):
         self._apply_inspector()
 
     def _find_test_scan(self) -> None:
+        if (
+            str(self.find_mode_combo.currentData()) == "image"
+            or isinstance(self._steps[self._selected_index()], ImageMatchStep)
+            if self._selected_index() >= 0
+            else False
+        ):
+            self._find_test_scan_image()
+            return
         if not self._find_palette:
             self.status_label.setText("Capture object colors first (Pick object colors).")
             self._find_match = None
@@ -890,6 +1155,58 @@ class MacroBuilderDialog(QDialog):
             self.status_label.setText(
                 f"Match found at ({match[0]}, {match[1]}) — nothing was clicked."
             )
+
+    def _find_test_scan_image(self) -> None:
+        index = self._selected_index()
+        step = self._steps[index] if index >= 0 else None
+        template_name = self._image_template_name or (
+            step.template if isinstance(step, ImageMatchStep) else ""
+        )
+        if not template_name:
+            self.status_label.setText("Pick an image first (Pick image).")
+            return
+        threshold = self.find_threshold_spin.value() / 100.0
+        try:
+            frame, best = self._runner.template_search(self._find_region(), template_name)
+        except Exception as exc:
+            self.status_label.setText(f"Test scan failed: {exc}")
+            return
+        self._find_frame = frame
+        if best is None:
+            self._find_match = None
+            self._find_match_rect = None
+            self._refresh_canvas()
+            self.status_label.setText("No match in the scan box — nothing was clicked.")
+            return
+        scale = frame.pixel_scale or 1.0
+        rect_global = (
+            frame.origin_x + int(round(best.x / scale)),
+            frame.origin_y + int(round(best.y / scale)),
+            max(1, int(round(best.width / scale))),
+            max(1, int(round(best.height / scale))),
+        )
+        self._find_match_rect = rect_global
+        if best.score < threshold:
+            self._find_match = None
+            self._refresh_canvas()
+            self.status_label.setText(
+                f"Best match {best.score:.0%} is below the "
+                f"{threshold:.0%} threshold — nothing was clicked."
+            )
+            return
+        if isinstance(step, ImageMatchStep):
+            local = step.click_point(best)
+        else:
+            local = (best.x + best.width // 2, best.y + best.height // 2)
+        self._find_match = (
+            frame.origin_x + int(round(local[0] / scale)),
+            frame.origin_y + int(round(local[1] / scale)),
+        )
+        self._refresh_canvas()
+        self.status_label.setText(
+            f"Match found at ({self._find_match[0]}, {self._find_match[1]}) "
+            f"({best.score:.0%}) — nothing was clicked."
+        )
 
     def _refresh_find_swatches(self) -> None:
         if not hasattr(self, "find_palette_layout"):

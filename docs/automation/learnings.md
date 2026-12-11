@@ -108,6 +108,25 @@ generalises.
 - Shipped builder undo/redo (structural + first-edit-per-selection
   checkpoints, 50 deep) as the enhancement portion of this cycle.
 
+## 2026-12-11 — Manual runbook cycle 7: image picker (1.8.0)
+
+- User asked to build the roadmapped image picker now. Shipped
+  `ImageMatchStep` template matching: pure-Python stride-sampled
+  similarity search (no new deps), similarity threshold, center/
+  top-left/custom-offset click points, skip-or-stop on miss, Builder
+  Image mode with template PNGs stored next to `macros.json`, and
+  Test scan drawing the best-match rectangle + score.
+- Native smoke (synthetic on-top window, 125% scaling): capture →
+  saved template → search → recorded click exactly at the match
+  center (450, 371). `QScreen.grabWindow` misses layered windows on
+  Windows; the GDI path is required there.
+- Wiring lesson: template directories must be derived from the same
+  MacroStore path the Builder saves to — a runner defaulting to the
+  real config dir silently misses tmp/custom-store templates. App,
+  window defaults, and tests now align `templates_dir`.
+- The find inspector now scrolls inside its stack page; at 1.8.0
+  heights its ~10 rows otherwise compress and overlap the canvas.
+
 ## 2026-12-11 — Manual runbook cycle 4: smaller GUI + fonts + click modes (1.6.0)
 
 - User direction: autoclick-only small main window, macroing in the

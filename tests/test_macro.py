@@ -345,6 +345,110 @@ def test_normal_run_snapshot_is_not_dry(rig):
     runner.stop()
 
 
+def test_image_match_step_validation_and_serialization():
+    from steadyclick.core.macro import ImageMatchStep, step_from_dict, step_to_dict
+
+    with pytest.raises(ValueError):
+        ImageMatchStep(template="")  # type: ignore[arg-type]
+    with pytest.raises(ValueError):
+        ImageMatchStep(template="x.png", click_at="middle")  # type: ignore[arg-type]
+    step = ImageMatchStep(
+        button=MouseButton.RIGHT,
+        region=(100, 200, 300, 180),
+        template="template-red.png",
+        threshold=1.7,
+        click_at="custom",
+        offset_x=-5,
+        offset_y=999999,
+        on_not_found="stop",
+    )
+    assert step.threshold == 1.0  # clamped
+    assert step.offset_y == 100_000
+    assert step_from_dict(step_to_dict(step)) == step
+
+
+def _image_rig(frame, template_frame):
+
+    mouse = FakeMouse()
+    runner = MacroRunner(
+        mouse,
+        FakeKeyboard(),
+        screen=_fake_screen(frame),
+        template_loader=lambda name: template_frame,
+    )
+    return runner, mouse
+
+
+def _big_red_frame():
+    from steadyclick.core.pixels import ScreenFrame
+
+    pixels = [(0, 0, 0)] * (60 * 36)
+    for yy in range(10, 26):
+        for xx in range(18, 42):
+            pixels[yy * 60 + xx] = (220, 30, 40)
+    return ScreenFrame(60, 36, tuple(pixels), origin_x=400, origin_y=300)
+
+
+def test_runner_image_match_clicks_center():
+    from steadyclick.core.macro import ImageMatchStep
+    from steadyclick.core.pixels import ScreenFrame
+
+    template = ScreenFrame(24, 16, tuple([(220, 30, 40)] * (24 * 16)))
+    runner, mouse = _image_rig(_big_red_frame(), template)
+    try:
+        step = ImageMatchStep(region=(400, 300, 60, 36), template="t.png", threshold=0.99)
+        assert runner.start(Macro("img", steps=(step,)))
+        assert wait_until(lambda: runner.snapshot().state is MacroState.STOPPED)
+        # Center of the 24x16 match at local (18,10) -> global (430, 318).
+        assert mouse.events == [("move", 430, 318), ("click", MouseButton.LEFT)]
+    finally:
+        runner.shutdown()
+
+
+def test_runner_image_below_threshold_skips_and_stop_halts():
+    from steadyclick.core.macro import ImageMatchStep
+    from steadyclick.core.pixels import ScreenFrame
+
+    # Blue template can never match the red frame (fake screen ignores region).
+    template = ScreenFrame(24, 16, tuple([(0, 0, 255)] * (24 * 16)))
+    runner, mouse = _image_rig(_big_red_frame(), template)
+    try:
+        picky = ImageMatchStep(
+            region=(0, 0, 20, 20), template="t.png", threshold=0.99, on_not_found="skip"
+        )
+        assert runner.start(Macro("skip", steps=(picky, ClickStep())))
+        assert wait_until(lambda: runner.snapshot().state is MacroState.STOPPED)
+        assert mouse.clicks == [MouseButton.LEFT]  # only plain click step
+
+        halting = ImageMatchStep(
+            region=(0, 0, 20, 20), template="t.png", threshold=0.99, on_not_found="stop"
+        )
+        assert runner.start(Macro("halt", steps=(halting, ClickStep())))
+        assert wait_until(lambda: runner.snapshot().state is MacroState.STOPPED)
+        assert runner.snapshot().last_stop_reason is StopReason.TEMPLATE_NOT_FOUND
+        assert mouse.clicks == [MouseButton.LEFT]
+    finally:
+        runner.shutdown()
+
+
+def test_runner_image_missing_template_fails_safely():
+    from steadyclick.core.macro import ImageMatchStep
+
+    runner, mouse = _image_rig(_big_red_frame(), _big_red_frame())
+
+    def boom(name):
+        raise RuntimeError("template file missing")
+
+    runner._template_loader = boom
+    try:
+        step = ImageMatchStep(region=(400, 300, 60, 36), template="gone.png")
+        assert runner.start(Macro("gone", steps=(step,)))
+        assert wait_until(lambda: runner.snapshot().state is MacroState.ERROR)
+        assert mouse.clicks == []
+    finally:
+        runner.shutdown()
+
+
 def test_macro_from_dict_rejects_garbage():
     from steadyclick.core.macro import step_from_dict
 

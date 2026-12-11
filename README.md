@@ -158,8 +158,14 @@ Step types:
   Save the scan box under a name (**Named box**) and reuse it in other
   steps. Screenshots are never saved or logged — only RGB palettes and
   box coordinates are kept, locally in your profile file. Note this
-  matches *any* palette color; whole-object template matching is
-  roadmap work.
+  matches *any* palette color.
+- **Image template (image picker)** — switch the find step's *Match by*
+  to **Image template**, press **Pick image** over an object, and the
+  step searches its scan box for that image (similarity threshold,
+  default 90%; match rectangle and score shown by Test scan). It clicks
+  the match center (or top-left / a custom offset); below threshold it
+  skips or stops and never clicks. Templates are stored as small PNGs
+  in a local per-user `templates/` folder — never synced or logged.
 - **Delay** — waits the chosen milliseconds (interruptible).
 - **Key** — presses a key or combination (e.g. `Ctrl+Shift+Q`).
 - **Move** — moves the mouse without clicking.
@@ -179,11 +185,9 @@ Loading a profile fills the editor — nothing runs until you press
 
 Planned next (see the plans in `docs/superpowers/plans/` and the roadmap
 in `docs/automation/runbook.md`): recording steps from live input (with
-its own privacy safeguards), an **image picker** — capture an object
-image and click it wherever it appears in a scan box (template matching
-with a similarity threshold and a drawn best-match preview) — key
+its own privacy safeguards), multi-scale template matching, key
 chords/hold steps, and macro organization (sections, folders,
-favorites, undo).
+favorites).
 
 ## Command line
 

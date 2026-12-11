@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 
 from steadyclick.core.hotkeys import normalize_hotkey
+from steadyclick.core.imaging import MatchResult, best_template_match
 from steadyclick.core.pixels import (
     MAX_PALETTE_COLORS,
     ScreenFrame,
@@ -150,7 +151,77 @@ class FindColorStep:
         )
 
 
-MacroStep = ClickStep | KeyStep | DelayStep | MoveStep | FindColorStep
+@dataclass(frozen=True, slots=True)
+class ImageMatchStep:
+    """Find a captured template image in a region and click it.
+
+    Similarity is scored by `core.imaging.best_template_match`; the best
+    match at or above `threshold` is clicked (center by default). Below
+    threshold: skip the step or halt the macro (`on_not_found`).
+    """
+
+    button: MouseButton = MouseButton.LEFT
+    region: tuple = (0, 0, 300, 180)
+    template: str = ""
+    threshold: float = 0.90
+    click_at: str = "center"
+    offset_x: int = 0
+    offset_y: int = 0
+    on_not_found: str = "skip"
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "button", MouseButton.from_value(self.button))
+        try:
+            rx, ry, rw, rh = self.region
+        except Exception:
+            raise ValueError("ImageMatchStep region must be (x, y, width, height).") from None
+        object.__setattr__(
+            self,
+            "region",
+            (
+                _clamp_int(rx, 0, HARD_MAX_COORD, 0),
+                _clamp_int(ry, 0, HARD_MAX_COORD, 0),
+                _clamp_int(rw, 1, HARD_MAX_COORD, 1),
+                _clamp_int(rh, 1, HARD_MAX_COORD, 1),
+            ),
+        )
+        name = str(self.template).strip()
+        if not name:
+            raise ValueError("ImageMatchStep needs a template image name.")
+        object.__setattr__(self, "template", name)
+        threshold = self.threshold
+        if isinstance(threshold, bool) or not isinstance(threshold, (int, float)):
+            threshold = 0.90
+        object.__setattr__(self, "threshold", max(0.0, min(1.0, float(threshold))))
+        mode = str(self.click_at).lower()
+        if mode not in ("center", "top_left", "custom"):
+            raise ValueError(f"click_at must be center/top_left/custom, got {self.click_at!r}.")
+        object.__setattr__(self, "click_at", mode)
+        object.__setattr__(
+            self, "offset_x", _clamp_int(self.offset_x, -HARD_MAX_COORD, HARD_MAX_COORD, 0)
+        )
+        object.__setattr__(
+            self, "offset_y", _clamp_int(self.offset_y, -HARD_MAX_COORD, HARD_MAX_COORD, 0)
+        )
+        not_found = str(self.on_not_found).lower()
+        if not_found not in ("skip", "stop"):
+            raise ValueError(f"on_not_found must be 'skip' or 'stop', got {self.on_not_found!r}.")
+        object.__setattr__(self, "on_not_found", not_found)
+
+    def describe(self) -> str:
+        x, y, w, h = self.region
+        return f"Find image in ({x},{y},{w}x{h}) -> click {self.button.value}"
+
+    def click_point(self, match: MatchResult) -> tuple[int, int]:
+        """Frame-local device-pixel point to click for a match."""
+        if self.click_at == "top_left":
+            return (match.x, match.y)
+        if self.click_at == "custom":
+            return (match.x + self.offset_x, match.y + self.offset_y)
+        return (match.x + match.width // 2, match.y + match.height // 2)
+
+
+MacroStep = ClickStep | KeyStep | DelayStep | MoveStep | FindColorStep | ImageMatchStep
 
 
 def step_to_dict(step) -> dict:
@@ -174,6 +245,19 @@ def step_to_dict(step) -> dict:
             "region": {"x": x, "y": y, "width": w, "height": h},
             "palette": [list(color) for color in step.palette],
             "tolerance": step.tolerance,
+            "on_not_found": step.on_not_found,
+        }
+    if isinstance(step, ImageMatchStep):
+        x, y, w, h = step.region
+        return {
+            "type": "image",
+            "button": step.button.value,
+            "region": {"x": x, "y": y, "width": w, "height": h},
+            "template": step.template,
+            "threshold": step.threshold,
+            "click_at": step.click_at,
+            "offset_x": step.offset_x,
+            "offset_y": step.offset_y,
             "on_not_found": step.on_not_found,
         }
     raise TypeError(f"Cannot serialize step: {step!r}")
@@ -215,6 +299,25 @@ def step_from_dict(data) -> MacroStep:
             ),
             palette=tuple(tuple(color) for color in palette_data),
             tolerance=data.get("tolerance", 0),
+            on_not_found=str(data.get("on_not_found") or "skip"),
+        )
+    if kind == "image":
+        region_data = data.get("region")
+        if not isinstance(region_data, dict):
+            raise ValueError("Image step needs a 'region' object.")
+        return ImageMatchStep(
+            MouseButton.from_value(data.get("button")),
+            region=(
+                region_data.get("x", 0),
+                region_data.get("y", 0),
+                region_data.get("width", 1),
+                region_data.get("height", 1),
+            ),
+            template=str(data.get("template") or ""),
+            threshold=data.get("threshold", 0.90),
+            click_at=str(data.get("click_at") or "center"),
+            offset_x=data.get("offset_x", 0),
+            offset_y=data.get("offset_y", 0),
             on_not_found=str(data.get("on_not_found") or "skip"),
         )
     raise ValueError(f"Unknown macro step type: {kind!r}")
@@ -275,11 +378,15 @@ class MacroRunner:
         on_snapshot: Callable[[MacroSnapshot], None] | None = None,
         clock: Callable[[], float] = time.monotonic,
         screen=None,
+        template_loader=None,
+        templates_dir=None,
     ) -> None:
         self._mouse = mouse
         self._keyboard = keyboard
         self._screen = screen
         self._pending_stop_reason: StopReason | None = None
+        self._template_loader = template_loader
+        self._templates_dir = templates_dir
         self._on_snapshot = on_snapshot
         self._clock = clock
 
@@ -336,6 +443,30 @@ class MacroRunner:
         if match is None:
             return None
         return self._global_match(frame, match)
+
+    def load_template(self, name: str) -> ScreenFrame:
+        """Load a template frame by name via the injected loader or disk."""
+        if self._template_loader is not None:
+            return self._template_loader(name)
+        from pathlib import Path
+
+        from steadyclick.core.profiles import default_macros_path
+        from steadyclick.core.screen import load_image_frame
+
+        base = (
+            Path(self._templates_dir)
+            if self._templates_dir
+            else (default_macros_path().parent / "templates")
+        )
+        return load_image_frame(base / Path(str(name)).name)
+
+    def template_search(
+        self, region: tuple, template_name: str
+    ) -> tuple[ScreenFrame, MatchResult | None]:
+        """Capture `region` and find the best template match (never clicks)."""
+        frame = self.capture_region(region)
+        template = self.load_template(template_name)
+        return frame, best_template_match(frame, template)
 
     @staticmethod
     def _global_match(frame: ScreenFrame, match: tuple[int, int]) -> tuple[int, int]:
@@ -438,6 +569,8 @@ class MacroRunner:
             self._mouse.move(step.x, step.y)
         elif isinstance(step, FindColorStep):
             return self._execute_find_color(step, stop_event)
+        elif isinstance(step, ImageMatchStep):
+            return self._execute_image_match(step, stop_event)
         elif isinstance(step, DelayStep):
             return not stop_event.wait(step.ms / 1000.0)
         else:
@@ -461,6 +594,29 @@ class MacroRunner:
         if self._dry_run:
             return True  # capture/match evaluated, but nothing is clicked
         global_x, global_y = self._global_match(frame, match)
+        self._last_button = step.button
+        self._mouse.move(global_x, global_y)
+        self._mouse.click(step.button)
+        return True
+
+    def _execute_image_match(self, step: ImageMatchStep, stop_event: threading.Event) -> bool:
+        if stop_event.is_set():
+            return False
+        frame = self.capture_region(step.region)  # may raise -> ERROR, no click
+        if stop_event.is_set():
+            return False
+        template = self.load_template(step.template)  # may raise -> ERROR, no click
+        if stop_event.is_set():
+            return False
+        best = best_template_match(frame, template)
+        if best is None or best.score < step.threshold:
+            if step.on_not_found == "stop":
+                self._pending_stop_reason = StopReason.TEMPLATE_NOT_FOUND
+                return False
+            return True
+        if stop_event.is_set() or self._dry_run:
+            return not stop_event.is_set()
+        global_x, global_y = self._global_match(frame, step.click_point(best))
         self._last_button = step.button
         self._mouse.move(global_x, global_y)
         self._mouse.click(step.button)

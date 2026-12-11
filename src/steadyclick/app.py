@@ -94,11 +94,15 @@ class SteadyClickApp(QObject):
 
         mouse_adapter = mouse or create_mouse()
         self.clicker = Clicker(mouse_adapter, on_snapshot=self.bridge.snapshot.emit)
-        self.macro_runner = MacroRunner(
-            mouse_adapter, keyboard or create_keyboard(), screen=screen or QtScreenCapture()
-        )
         if macro_store is None and config_path is not None:
             macro_store = MacroStore(config_path.parent / "macros.json")
+        templates_dir = macro_store.path.parent / "templates" if macro_store is not None else None
+        self.macro_runner = MacroRunner(
+            mouse_adapter,
+            keyboard or create_keyboard(),
+            screen=screen or QtScreenCapture(),
+            templates_dir=templates_dir,
+        )
         self.window = MainWindow(
             self.config, self.clicker, macro_runner=self.macro_runner, macro_store=macro_store
         )

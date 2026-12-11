@@ -22,19 +22,18 @@ except the learnings log.
    never capture text content beyond key names the user presses while
    recording is visibly on. When in doubt, pick item 2 instead and note
    why in learnings.
-2. **Image picker / template matching** — find a captured object *image*
-   inside a scan box and click it (see the implementation sketch below).
-   Deferred until after recording by user decision (2026-12-11).
-3. **Key chords and hold steps** — press-and-hold/release steps in the
+2. **Key chords and hold steps** — press-and-hold/release steps in the
    runner and panel.
-4. **Macro organization (1.7.0)** — sections, step search/multi-select/
-   undo, folders+favorites library, templates (see
+3. **Macro organization** — sections, step search/multi-select,
+   folders+favorites library, templates (see
    `docs/superpowers/plans/2026-12-11-fonts-gui-clicks-macros-enhancement-plan.md`).
-5. Anything the `## Out of scope` sections of prior plans deferred,
+   (Builder undo/redo shipped in 1.7.1.)
+4. Anything the `## Out of scope` sections of prior plans deferred,
    in the order they were written.
 
 (Shipped: fixed-position clicks, drag-and-drop reorder, find-color
-pixel finder, Macro Builder popup, named scan boxes, dry-run.)
+pixel finder, image picker/template matching, Macro Builder popup,
+named scan boxes, dry-run.)
 
 ### Image picker (template matching) — implementation sketch
 

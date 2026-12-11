@@ -83,10 +83,13 @@ class MainWindow(QMainWindow):
     ) -> None:
         super().__init__(parent)
         self._clicker = clicker
-        self.macro_runner = macro_runner or MacroRunner(
-            create_mouse(), create_keyboard(), screen=QtScreenCapture()
-        )
         self.macro_store = macro_store or MacroStore()
+        self.macro_runner = macro_runner or MacroRunner(
+            create_mouse(),
+            create_keyboard(),
+            screen=QtScreenCapture(),
+            templates_dir=self.macro_store.path.parent / "templates",
+        )
         self._macro_steps: list = []
         self._find_palette: list = []
         self._find_palette_dirty = False

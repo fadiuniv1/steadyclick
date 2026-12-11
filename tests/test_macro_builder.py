@@ -224,13 +224,19 @@ BLACK = (0, 0, 0)
 
 def _find_dialog(qtbot, tmp_path, frame, steps=None, pick=(0, 0, 3, 2), store=None):
     mouse = FakeMouse()
-    runner = MacroRunner(mouse, FakeKeyboard(), screen=FakeScreen(frame))
+    store = store or MacroStore(tmp_path / "macros.json")
+    runner = MacroRunner(
+        mouse,
+        FakeKeyboard(),
+        screen=FakeScreen(frame),
+        templates_dir=store.path.parent / "templates",
+    )
     dialog = MacroBuilderDialog(
         steps=steps
         if steps is not None
         else [FindColorStep(region=(100, 200, 3, 2), palette=(RED,))],
         runner=runner,
-        store=store or MacroStore(tmp_path / "macros.json"),
+        store=store,
         pick_region=lambda: pick,
     )
     qtbot.addWidget(dialog)
@@ -300,6 +306,66 @@ def test_find_test_scan_marks_match_without_clicking(qtbot, tmp_path):
     assert dialog._find_match == (102, 201)
     assert "102" in dialog.status_label.text()
     assert mouse.clicks == [] and mouse.moves == []
+
+
+def _image_frame():
+    from steadyclick.core.pixels import ScreenFrame
+
+    pixels = [(36, 52, 58)] * (60 * 36)
+    for yy in range(10, 26):
+        for xx in range(18, 42):
+            pixels[yy * 60 + xx] = (220, 30, 40)
+    return ScreenFrame(60, 36, tuple(pixels), origin_x=400, origin_y=300)
+
+
+def test_image_mode_requires_picked_image_first(qtbot, tmp_path):
+    dialog, _runner, _mouse = _find_dialog(qtbot, tmp_path, _image_frame())
+    dialog.find_mode_combo.setCurrentIndex(dialog.find_mode_combo.findData("image"))
+    # No template picked yet: stays a color step, combo reverts, status explains.
+    assert isinstance(dialog.result_steps()[0], FindColorStep)
+    assert dialog.find_mode_combo.currentData() == "color"
+    assert "image" in dialog.status_label.text().lower()
+
+
+def test_image_pick_converts_step_and_test_scan_marks_match(qtbot, tmp_path):
+    from steadyclick.core.macro import ImageMatchStep
+
+    dialog, _runner, mouse = _find_dialog(qtbot, tmp_path, _image_frame(), pick=(418, 310, 24, 16))
+    dialog.find_mode_combo.setCurrentIndex(dialog.find_mode_combo.findData("image"))
+    dialog.find_pick_image_button.click()
+
+    step = dialog.result_steps()[0]
+    assert isinstance(step, ImageMatchStep)
+    template_path = dialog._store.path.parent / "templates" / step.template
+    assert template_path.exists()
+
+    dialog.find_x_spin.setValue(400)
+    dialog.find_y_spin.setValue(300)
+    dialog.find_w_spin.setValue(60)
+    dialog.find_h_spin.setValue(36)
+    dialog.find_threshold_spin.setValue(99)
+    dialog.find_test_scan_button.click()
+    assert "Match" in dialog.status_label.text()
+    assert dialog._find_match == (430, 318)  # center-ish match point (global)
+    assert mouse.clicks == []
+
+
+def test_image_selection_loads_controls(qtbot, tmp_path):
+    from steadyclick.core.macro import ImageMatchStep
+
+    step = ImageMatchStep(
+        region=(10, 20, 30, 40),
+        template="template-x.png",
+        threshold=0.8,
+        click_at="top_left",
+        on_not_found="stop",
+    )
+    dialog, _runner, _mouse = _find_dialog(qtbot, tmp_path, _image_frame(), steps=[step])
+    _select(dialog, 0)
+    assert dialog.find_mode_combo.currentData() == "image"
+    assert dialog.find_threshold_spin.value() == 80
+    assert dialog.find_click_at_combo.currentData() == "top_left"
+    assert "template-x.png" in dialog.find_template_label.text()
 
 
 def test_find_selection_loads_controls(qtbot, tmp_path):
