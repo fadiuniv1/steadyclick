@@ -78,7 +78,6 @@ QLabel#statusPill[clickerState="error"] {{
 QLabel#statValue {{
     font-size: 17px;
     font-weight: 700;
-    font-variant-numeric: tabular-nums;
 }}
 QLabel#statCaption, QLabel#cpsLabel, QLabel#sectionHint {{
     color: {c["muted"]};
@@ -152,7 +151,6 @@ QSpinBox::down-button {{
 QSpinBox#intervalSpin {{
     font-size: 20px;
     font-weight: 700;
-    font-variant-numeric: tabular-nums;
     padding: 6px 8px;
 }}
 QSlider::groove:horizontal {{
