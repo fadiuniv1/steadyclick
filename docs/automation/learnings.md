@@ -57,3 +57,21 @@ generalises.
 - Palette capture includes background colors by design; the swatch
   removal UI is the mitigation, and Test scan exists so users see the
   first-match location before trusting a step.
+
+## 2026-12-11 — Manual runbook cycle 3: Macro Builder popup (1.5.0)
+
+- Builder-popup direction approved by the user; shipped the dialog
+  (gallery + live inspectors + find-color thumbnail canvas with
+  eyedropper, named scan boxes in MacroStore), panel-as-summary, dry-run,
+  and live step highlighting.
+- Test-harness lesson: `QListWidget` selection does not exist until the
+  widget is shown/processed — select row 0 explicitly at construction,
+  and in UI tests reference the window's own dialog handle instead of
+  hunting through `topLevelWidgets` (stale dialogs leak across tests).
+- A combo whose first item is auto-selected never emits
+  `currentIndexChanged` when re-selected — give named-box combos an
+  empty placeholder item.
+- Release note: v1.4.0 published successfully (zip asset digest
+  matches); slower uploads (~27 KB/s) still completed in ~30 min —
+  the earlier "stalled" curl was progressing, just slowly. Prefer
+  draft → upload → publish so a kill never loses the release.

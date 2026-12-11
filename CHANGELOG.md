@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.5.0
+
+- **Macro Builder popup:** the cramped inline macro rows are replaced by
+  an "Edit macro…" dialog — icon step list (drag, duplicate, delete),
+  add-step gallery, and a contextual inspector per step type that applies
+  edits live. The Advanced panel is now a compact summary (steps,
+  profiles, Run/Dry-run/Stop).
+- **Visual find-color editing:** screenshot thumbnail canvas with the
+  object box and scan box drawn on it, click-to-add eyedropper colors,
+  match marker from Test scan.
+- **Named scan boxes:** save a scan region under a name in your local
+  profile file and reuse it across find-color steps.
+- **Dry run:** rehearses a macro (timers and color scans included)
+  without clicking, pressing keys, or moving the mouse. The currently
+  executing step is highlighted in the panel.
+- Plan: `docs/superpowers/plans/2026-12-11-macro-builder-popup-plan.md`.
+
 ## 1.4.0
 
 - **Find-color pixel finder:** capture an object's colors with Pick

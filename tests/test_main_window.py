@@ -203,20 +203,39 @@ def test_basic_controls_present_at_minimum_size(rig, qtbot):
     assert window.scroll_area is not None
 
 
+def _open_builder(window):
+    window.macro_edit_button.click()
+    QApplication.instance().processEvents()
+    dialog = window._builder_dialog
+    assert dialog is not None, "Macro Builder dialog did not open"
+    return dialog
+
+
+def _builder_add_click_delay(window, delay_ms=250):
+    dialog = _open_builder(window)
+    dialog.add_click_button.click()
+    dialog.add_delay_button.click()
+    dialog.delay_spin.setValue(delay_ms)
+    dialog.accept()
+    QApplication.instance().processEvents()
+    return dialog
+
+
 def test_macro_panel_add_remove_clear(rig, qtbot):
     _, _, window = rig
-    window.advanced_section.set_expanded(True)
-    assert window.macro_steps() == ()
-    window.macro_add_click.click()
-    assert len(window.macro_steps()) == 1
-    window.macro_delay_spin.setValue(250)
-    window.macro_add_delay.click()
+    from steadyclick.core.macro import DelayStep
+
+    _builder_add_click_delay(window, delay_ms=250)
     steps = window.macro_steps()
-    assert len(steps) == 2
-    assert steps[1].ms == 250
-    window.macro_step_list.setCurrentRow(0)
-    window.macro_remove_step.click()
+    assert len(steps) == 2 and steps[1] == DelayStep(250)
+
+    dialog = _open_builder(window)
+    dialog.step_list.setCurrentRow(0)
+    dialog.delete_button.click()
+    dialog.accept()
+    QApplication.instance().processEvents()
     assert len(window.macro_steps()) == 1
+
     window.macro_clear.click()
     assert window.macro_steps() == ()
 
@@ -234,122 +253,96 @@ def test_macro_run_executes_steps(rig, qtbot):
     mouse, clicker, window = rig
     window.interval_spin.setValue(50)
     window.advanced_section.set_expanded(True)
-    window.macro_add_click.click()
+    dialog = _open_builder(window)
+    dialog.add_click_button.click()
+    dialog.accept()
+    QApplication.instance().processEvents()
     window.macro_loops_spin.setValue(2)
     window.macro_run_button.click()
     assert wait_until(lambda: mouse.count >= 2)
     assert wait_until(lambda: window.macro_runner.snapshot().state.value == "stopped")
 
 
-def _add_click_and_delay(window, delay_ms=250):
-    window.macro_add_click.click()
-    window.macro_delay_spin.setValue(delay_ms)
-    window.macro_add_delay.click()
+def test_macro_dry_run_never_clicks(rig, qtbot):
+    mouse, clicker, window = rig
+    window.advanced_section.set_expanded(True)
+    dialog = _open_builder(window)
+    dialog.add_click_button.click()
+    dialog.add_key_button.click()
+    dialog.accept()
+    QApplication.instance().processEvents()
+    window.macro_dry_run_button.click()
+    assert wait_until(lambda: window.macro_runner.snapshot().state.value == "stopped")
+    assert mouse.count == 0
+    assert window.macro_runner._keyboard.taps == []
+    assert window.macro_runner.snapshot().dry_run is True
+
+
+def test_macro_running_step_is_highlighted(rig, qtbot):
+    mouse, clicker, window = rig
+    window.advanced_section.set_expanded(True)
+    dialog = _open_builder(window)
+    dialog.add_click_button.click()
+    dialog.add_delay_button.click()
+    dialog.delay_spin.setValue(600)
+    dialog.accept()
+    QApplication.instance().processEvents()
+    window.macro_run_button.click()
+    # During the 600 ms delay step (index 1) the panel highlights that row.
+    qtbot.waitUntil(lambda: window.macro_step_list.currentRow() == 1, timeout=3000)
+    window.macro_runner.panic_stop()
 
 
 def test_macro_move_step_up_down(rig, qtbot):
     _, _, window = rig
     from steadyclick.core.macro import ClickStep, DelayStep
 
-    window.advanced_section.set_expanded(True)
-    _add_click_and_delay(window)
-    # Move the delay step (row 1) up.
-    window.macro_step_list.setCurrentRow(1)
-    window.macro_move_up.click()
-    steps = window.macro_steps()
+    _builder_add_click_delay(window)
+    dialog = _open_builder(window)
+    dialog.step_list.setCurrentRow(1)
+    dialog.move_up_button.click()
+    steps = dialog.result_steps()
     assert isinstance(steps[0], DelayStep) and isinstance(steps[1], ClickStep)
-    assert window.macro_step_list.currentRow() == 0  # selection follows the step
-    # Moving up at the top is a no-op.
-    window.macro_move_up.click()
-    assert window.macro_steps() == steps
-    # Move it back down.
-    window.macro_move_down.click()
+    assert dialog.step_list.currentRow() == 0
+    dialog.move_up_button.click()  # at top: no-op
+    assert dialog.result_steps() == steps
+    dialog.move_down_button.click()
+    assert isinstance(dialog.result_steps()[0], ClickStep)
+    dialog.accept()
+    QApplication.instance().processEvents()
     assert isinstance(window.macro_steps()[0], ClickStep)
-    assert window.macro_step_list.currentRow() == 1
 
 
 def test_macro_edit_delay_in_place(rig, qtbot):
     mouse, clicker, window = rig
     from steadyclick.core.macro import ClickStep, DelayStep
 
-    window.advanced_section.set_expanded(True)
-    _add_click_and_delay(window, delay_ms=250)
-    window.macro_step_list.setCurrentRow(1)
+    _builder_add_click_delay(window, delay_ms=250)
+    dialog = _open_builder(window)
+    dialog.step_list.setCurrentRow(1)
     QApplication.instance().processEvents()
-    assert window.macro_edit_delay_spin.value() == 250
-    assert window.macro_apply_edit.isEnabled()
-    window.macro_edit_delay_spin.setValue(750)
-    window.macro_apply_edit.click()
+    assert dialog.delay_spin.value() == 250
+    dialog.delay_spin.setValue(750)
+    dialog.accept()
+    QApplication.instance().processEvents()
     steps = window.macro_steps()
     assert isinstance(steps[0], ClickStep)
     assert steps[1] == DelayStep(750)
-    assert mouse.count == 0  # editing never runs anything
+    assert mouse.count == 0
 
 
 def test_macro_edit_click_button_in_place(rig, qtbot):
     _, _, window = rig
     from steadyclick.core.macro import ClickStep
 
-    window.advanced_section.set_expanded(True)
-    window.button_left.setChecked(True)
-    window.macro_add_click.click()
-    window.macro_step_list.setCurrentRow(0)
-    window.button_right.setChecked(True)
-    assert window.macro_apply_edit.isEnabled()
-    window.macro_apply_edit.click()
+    dialog = _open_builder(window)
+    dialog.add_click_button.click()
+    row = len(dialog.result_steps()) - 1
+    dialog.step_list.setCurrentRow(row)
+    dialog.click_button_combo.setCurrentIndex(dialog.click_button_combo.findData("right"))
+    dialog.accept()
+    QApplication.instance().processEvents()
     assert window.macro_steps()[0] == ClickStep(MouseButton.RIGHT)
-
-
-def test_macro_apply_edit_disabled_without_selection(rig, qtbot):
-    _, _, window = rig
-    window.advanced_section.set_expanded(True)
-    assert window.macro_apply_edit.isEnabled() is False
-    window.macro_apply_edit.click()  # harmless no-op
-    assert window.macro_steps() == ()
-
-
-def test_macro_profile_save_and_load(rig, qtbot, tmp_path):
-    mouse, clicker, window = rig
-    from steadyclick.core.profiles import MacroStore
-
-    window.advanced_section.set_expanded(True)
-    _add_click_and_delay(window, delay_ms=300)
-    window.macro_loops_spin.setValue(3)
-    window.macro_name_edit.setText("greeting")
-    window.macro_save_button.click()
-    assert "greeting" in window.macro_store.list_names()
-
-    # Fresh panel over the same store loads it back without running.
-    window.macro_clear.click()
-    window.macro_loops_spin.setValue(1)
-    index = window.macro_profile_combo.findText("greeting")
-    assert index >= 0
-    window.macro_profile_combo.setCurrentIndex(index)
-    window.macro_load_button.click()
-    assert len(window.macro_steps()) == 2
-    assert window.macro_loops_spin.value() == 3
-    assert window.macro_name_edit.text() == "greeting"
-    assert mouse.count == 0
-
-    # Persisted on disk via a brand-new store instance.
-    assert MacroStore(tmp_path / "macros.json").get("greeting").loops == 3
-
-
-def test_macro_profile_overwrite_and_delete(rig, qtbot):
-    _, _, window = rig
-    window.advanced_section.set_expanded(True)
-    window.macro_add_click.click()
-    window.macro_name_edit.setText("demo")
-    window.macro_save_button.click()
-    window.macro_loops_spin.setValue(7)
-    window.macro_save_button.click()  # overwrite same name
-    assert window.macro_store.list_names() == ["demo"]
-    assert window.macro_store.get("demo").loops == 7
-
-    window.macro_profile_combo.setCurrentText("demo")
-    window.macro_delete_button.click()
-    assert window.macro_store.list_names() == []
-    assert window.macro_profile_combo.findText("demo") < 0
 
 
 def test_macro_add_fixed_click_uses_spins_and_radio(rig, qtbot):
@@ -357,23 +350,33 @@ def test_macro_add_fixed_click_uses_spins_and_radio(rig, qtbot):
     from steadyclick.core.macro import ClickStep
 
     window.advanced_section.set_expanded(True)
-    window.button_right.setChecked(True)
-    window.macro_x_spin.setValue(120)
-    window.macro_y_spin.setValue(340)
-    window.macro_add_fixed_click.click()
+    dialog = _open_builder(window)
+    dialog.add_fixed_button.click()
+    row = len(dialog.result_steps()) - 1
+    dialog.step_list.setCurrentRow(row)
+    dialog.fixed_button_combo.setCurrentIndex(dialog.fixed_button_combo.findData("right"))
+    dialog.fixed_x_spin.setValue(120)
+    dialog.fixed_y_spin.setValue(340)
+    dialog.accept()
+    QApplication.instance().processEvents()
     assert window.macro_steps() == (ClickStep(MouseButton.RIGHT, x=120, y=340),)
-    assert mouse.count == 0  # adding never clicks
+    assert mouse.count == 0
 
 
 def test_macro_from_cursor_fills_spins_without_clicking(rig, qtbot):
     mouse, _, window = rig
     window.advanced_section.set_expanded(True)
     mouse.pos = (55, 66)
-    window.macro_cursor_button.click()
-    assert window.macro_x_spin.value() == 55
-    assert window.macro_y_spin.value() == 66
+    dialog = _open_builder(window)
+    dialog.add_fixed_button.click()
+    dialog.fixed_cursor_button.click()
+    assert dialog.fixed_x_spin.value() == 55
+    assert dialog.fixed_y_spin.value() == 66
+    dialog.accept()
+    QApplication.instance().processEvents()
     assert mouse.count == 0
-    assert window.macro_steps() == ()
+    step = window.macro_steps()[0]
+    assert (step.x, step.y) == (55, 66)
 
 
 def test_macro_list_supports_drag_reorder(rig, qtbot):
@@ -382,20 +385,23 @@ def test_macro_list_supports_drag_reorder(rig, qtbot):
     _, _, window = rig
     from steadyclick.core.macro import ClickStep, DelayStep
 
-    window.advanced_section.set_expanded(True)
     window.button_left.setChecked(True)
-    window.macro_add_click.click()
-    window.macro_add_delay.click()
-    window.button_right.setChecked(True)
-    window.macro_add_click.click()
+    dialog = _open_builder(window)
+    dialog.add_click_button.click()
+    dialog.add_delay_button.click()
+    dialog.add_click_button.click()
+    # Make the last click a right click via its inspector.
+    dialog.step_list.setCurrentRow(2)
+    dialog.click_button_combo.setCurrentIndex(dialog.click_button_combo.findData("right"))
+    dialog.accept()
+    QApplication.instance().processEvents()
     assert window.macro_step_list.dragDropMode() == QAbstractItemView.DragDropMode.InternalMove
 
-    # Simulate a drag: move the first visible row to the end, then sync.
     item = window.macro_step_list.takeItem(0)
     window.macro_step_list.insertItem(2, item)
     window._macro_sync_from_list()
     assert window.macro_steps() == (
-        DelayStep(250),
+        DelayStep(100),
         ClickStep(MouseButton.RIGHT),
         ClickStep(MouseButton.LEFT),
     )
@@ -406,15 +412,19 @@ def _red_frame():
 
     black = (0, 0, 0)
     red = (255, 0, 0)
-    return ScreenFrame(3, 2, (black, black, black, black, black, red), origin_x=100, origin_y=200)
+    pixels = [black] * (30 * 20)
+    pixels[11 * 30 + 17] = red
+    return ScreenFrame(30, 20, tuple(pixels), origin_x=100, origin_y=200)
 
 
-def _capture_palette_via_stubbed_picker(window):
+def _builder_with_find_step(window):
     from fakes import FakeScreen
 
     window.macro_runner._screen = FakeScreen(_red_frame())
-    window._pick_region = lambda: (0, 0, 3, 2)
-    window.macro_pick_object.click()
+    window._pick_region = lambda: (0, 0, 30, 20)
+    dialog = _open_builder(window)
+    dialog.add_find_button.click()
+    return dialog
 
 
 def test_find_color_capture_add_and_test_scan(rig, qtbot):
@@ -422,62 +432,65 @@ def test_find_color_capture_add_and_test_scan(rig, qtbot):
 
     mouse, _, window = rig
     window.advanced_section.set_expanded(True)
-    _capture_palette_via_stubbed_picker(window)
-    assert (255, 0, 0) in [tuple(c) for c in window._find_palette]
-    assert mouse.count == 0  # capturing never clicks
-    # Palette also captured the black background; remove it like a user would
-    # (swatch removal), so the scan below targets the red object pixel.
-    black_index = window._find_palette.index((0, 0, 0))
-    window._macro_remove_palette_color(black_index)
+    dialog = _builder_with_find_step(window)
+    dialog.find_pick_object_button.click()
+    assert (255, 0, 0) in [tuple(c) for c in dialog._find_palette]
+    dialog._find_remove_color(dialog._find_palette.index((0, 0, 0)))
+    assert mouse.count == 0
 
-    window.macro_find_x_spin.setValue(100)
-    window.macro_find_y_spin.setValue(200)
-    window.macro_find_w_spin.setValue(3)
-    window.macro_find_h_spin.setValue(2)
-    window.macro_add_find_click.click()
+    dialog.find_x_spin.setValue(100)
+    dialog.find_y_spin.setValue(200)
+    dialog.find_w_spin.setValue(300)
+    dialog.find_h_spin.setValue(180)
+    dialog.accept()
+    QApplication.instance().processEvents()
+
     steps = window.macro_steps()
     assert len(steps) == 1 and isinstance(steps[0], FindColorStep)
-    assert steps[0].region == (100, 200, 3, 2)
+    assert steps[0].region == (100, 200, 300, 180)
     assert (255, 0, 0) in steps[0].palette
 
-    window.macro_test_scan.click()
-    text = window.macro_status_label.text()
-    assert "102" in text and "201" in text
-    assert mouse.count == 0  # test scan never clicks
-
-
-def test_find_color_add_without_palette_rejected(rig, qtbot):
-    mouse, _, window = rig
-    window.advanced_section.set_expanded(True)
-    window.macro_add_find_click.click()
-    assert window.macro_steps() == ()
-    assert window.macro_status_label.text() != ""
+    # Test scan lives in the builder inspector and never clicks.
+    dialog = _open_builder(window)
+    dialog.find_test_scan_button.click()
+    assert "117" in dialog.status_label.text()
     assert mouse.count == 0
+    dialog.reject()
+
+
+def test_find_color_empty_palette_guard(rig, qtbot):
+    _, _, window = rig
+    window.advanced_section.set_expanded(True)
+    dialog = _builder_with_find_step(window)
+    dialog.find_pick_object_button.click()
+    while dialog._find_palette:
+        dialog._find_remove_color(0)
+    assert "empty" in dialog.status_label.text()
+    dialog.reject()
 
 
 def test_find_color_edit_round_trip(rig, qtbot):
     _, _, window = rig
     window.advanced_section.set_expanded(True)
-    _capture_palette_via_stubbed_picker(window)
-    window.macro_find_x_spin.setValue(100)
-    window.macro_find_y_spin.setValue(200)
-    window.macro_find_w_spin.setValue(3)
-    window.macro_find_h_spin.setValue(2)
-    window.macro_add_find_click.click()
-
-    window.macro_step_list.setCurrentRow(0)
+    dialog = _builder_with_find_step(window)
+    dialog.find_pick_object_button.click()
+    dialog._find_remove_color(dialog._find_palette.index((0, 0, 0)))
+    dialog.accept()
     QApplication.instance().processEvents()
-    assert window.macro_find_x_spin.value() == 100
-    window.macro_find_x_spin.setValue(50)
-    window.macro_tolerance_spin.setValue(20)
-    window.macro_not_found_combo.setCurrentIndex(window.macro_not_found_combo.findData("stop"))
-    assert window.macro_apply_edit.isEnabled()
-    window.macro_apply_edit.click()
+
+    dialog = _open_builder(window)
+    dialog.step_list.setCurrentRow(0)
+    QApplication.instance().processEvents()
+    dialog.find_x_spin.setValue(50)
+    dialog.find_tolerance_spin.setValue(20)
+    dialog.find_not_found_combo.setCurrentIndex(dialog.find_not_found_combo.findData("stop"))
+    dialog.accept()
+    QApplication.instance().processEvents()
     step = window.macro_steps()[0]
-    assert step.region == (50, 200, 3, 2)
+    assert step.region[0] == 50
     assert step.tolerance == 20
     assert step.on_not_found == "stop"
-    assert (255, 0, 0) in step.palette  # palette preserved
+    assert (255, 0, 0) in step.palette
 
 
 def test_edit_hotkeys_button_emits_settings(rig, qtbot):
@@ -488,10 +501,48 @@ def test_edit_hotkeys_button_emits_settings(rig, qtbot):
     assert seen == [True]
 
 
+def test_macro_profile_save_and_load(rig, qtbot, tmp_path):
+    mouse, clicker, window = rig
+    from steadyclick.core.profiles import MacroStore
+
+    _builder_add_click_delay(window, delay_ms=300)
+    window.macro_loops_spin.setValue(3)
+    window.macro_name_edit.setText("greeting")
+    window.macro_save_button.click()
+    assert "greeting" in window.macro_store.list_names()
+
+    window.macro_clear.click()
+    window.macro_loops_spin.setValue(1)
+    index = window.macro_profile_combo.findText("greeting")
+    assert index >= 0
+    window.macro_profile_combo.setCurrentIndex(index)
+    window.macro_load_button.click()
+    assert len(window.macro_steps()) == 2
+    assert window.macro_loops_spin.value() == 3
+    assert window.macro_name_edit.text() == "greeting"
+    assert mouse.count == 0
+    assert MacroStore(tmp_path / "macros.json").get("greeting").loops == 3
+
+
+def test_macro_profile_overwrite_and_delete(rig, qtbot):
+    _, _, window = rig
+    _builder_add_click_delay(window)
+    window.macro_name_edit.setText("demo")
+    window.macro_save_button.click()
+    window.macro_loops_spin.setValue(7)
+    window.macro_save_button.click()
+    assert window.macro_store.list_names() == ["demo"]
+    assert window.macro_store.get("demo").loops == 7
+
+    window.macro_profile_combo.setCurrentText("demo")
+    window.macro_delete_button.click()
+    assert window.macro_store.list_names() == []
+    assert window.macro_profile_combo.findText("demo") < 0
+
+
 def test_macro_profile_empty_name_rejected(rig, qtbot):
     _, _, window = rig
-    window.advanced_section.set_expanded(True)
-    window.macro_add_click.click()
+    _builder_add_click_delay(window)
     window.macro_name_edit.setText("   ")
     window.macro_save_button.click()
     assert window.macro_store.list_names() == []

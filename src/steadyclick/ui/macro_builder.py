@@ -1,0 +1,877 @@
+"""Macro Builder popup: step list + contextual inspector + find-color canvas.
+
+Edits a working copy of the step list; the caller applies `result_steps()`
+only when the dialog is accepted. Opening the builder — and every edit
+inside it — never starts a macro or a click.
+"""
+
+from __future__ import annotations
+
+from dataclasses import replace
+
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtGui import QColor, QImage, QMouseEvent, QPainter, QPen, QPixmap
+from PySide6.QtWidgets import (
+    QAbstractItemView,
+    QComboBox,
+    QDialog,
+    QDialogButtonBox,
+    QHBoxLayout,
+    QInputDialog,
+    QLabel,
+    QLineEdit,
+    QListWidget,
+    QListWidgetItem,
+    QPushButton,
+    QSpinBox,
+    QStackedWidget,
+    QVBoxLayout,
+    QWidget,
+)
+
+from steadyclick.core.keyboard import create_keyboard
+from steadyclick.core.macro import (
+    ClickStep,
+    DelayStep,
+    FindColorStep,
+    KeyStep,
+    MacroRunner,
+    MoveStep,
+    step_from_dict,
+    step_to_dict,
+)
+from steadyclick.core.mouse import create_mouse
+from steadyclick.core.pixels import ScreenFrame, extract_palette
+from steadyclick.core.profiles import MacroStore
+from steadyclick.core.screen import QtScreenCapture
+from steadyclick.core.state import MouseButton
+
+BUTTONS = (
+    ("Left", "left"),
+    ("Right", "right"),
+    ("Middle", "middle"),
+)
+
+
+def step_icon(step) -> str:
+    if isinstance(step, FindColorStep):
+        return "🎨"
+    if isinstance(step, ClickStep):
+        return "🎯" if step.is_fixed else "👆"
+    if isinstance(step, DelayStep):
+        return "⏱"
+    if isinstance(step, KeyStep):
+        return "⌨"
+    if isinstance(step, MoveStep):
+        return "➡"
+    return "•"
+
+
+class ThumbnailCanvas(QWidget):
+    """Captured frame with object/scan box overlays and a match marker.
+
+    Clicking a pixel emits `pixel_clicked(frame_x, frame_y)` in device
+    pixel coordinates of the captured frame.
+    """
+
+    pixel_clicked = Signal(int, int)
+
+    def __init__(self, parent=None) -> None:
+        super().__init__(parent)
+        self.setObjectName("findCanvas")
+        self.setMinimumHeight(170)
+        self._frame: ScreenFrame | None = None
+        self._scan_region: tuple[int, int, int, int] | None = None
+        self._match_global: tuple[int, int] | None = None
+        self._display_rect = None  # (x, y, w, h) of the scaled pixmap
+
+    def set_frame(
+        self,
+        frame: ScreenFrame | None,
+        scan_region: tuple[int, int, int, int] | None = None,
+        match_global: tuple[int, int] | None = None,
+    ) -> None:
+        self._frame = frame
+        self._scan_region = scan_region
+        self._match_global = match_global
+        self.update()
+
+    def _pixmap(self) -> QPixmap | None:
+        if self._frame is None or self._frame.is_empty():
+            return None
+        frame = self._frame
+        image = QImage(frame.width, frame.height, QImage.Format.Format_RGB888)
+        view = image.bits()
+        raw = bytearray(bytes(view))
+        stride = image.bytesPerLine()
+        for y in range(frame.height):
+            row_start = y * frame.width * 3
+            dest = y * stride
+            raw[dest : dest + frame.width * 3] = bytes(
+                channel
+                for pixel in frame.pixels[row_start // 3 : (row_start // 3) + frame.width]
+                for channel in pixel
+            )
+        view[:] = bytes(raw)
+        return QPixmap.fromImage(image)
+
+    def _to_display(self, frame_x: float, frame_y: float) -> tuple[float, float]:
+        _x, _y, w, h = self._display_rect
+        frame = self._frame
+        assert frame is not None
+        return (_x + frame_x / frame.width * w, _y + frame_y / frame.height * h)
+
+    def paintEvent(self, event) -> None:  # noqa: N802
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.fillRect(self.rect(), QColor("#20302C"))
+        pixmap = self._pixmap()
+        if pixmap is None:
+            painter.setPen(QColor("#FFFFFF"))
+            painter.drawText(
+                self.rect(),
+                Qt.AlignmentFlag.AlignCenter,
+                "No capture yet — Pick object colors to see a thumbnail",
+            )
+            painter.end()
+            return
+        scaled = pixmap.scaled(
+            self.size(),
+            Qt.AspectRatioMode.KeepAspectRatio,
+            Qt.TransformationMode.SmoothTransformation,
+        )
+        dx = (self.width() - scaled.width()) // 2
+        dy = (self.height() - scaled.height()) // 2
+        self._display_rect = (dx, dy, scaled.width(), scaled.height())
+        painter.drawPixmap(dx, dy, scaled)
+        # Object box = the captured frame extent (teal).
+        painter.setPen(QPen(QColor("#2AB7A7"), 2))
+        painter.drawRect(dx, dy, scaled.width() - 1, scaled.height() - 1)
+        # Scan box (orange), mapped from global logical coords.
+        if self._scan_region is not None:
+            frame = self._frame
+            sx, sy, sw, sh = self._scan_region
+            scale = frame.pixel_scale or 1.0
+            lx = (sx - frame.origin_x) * scale
+            ly = (sy - frame.origin_y) * scale
+            lw = sw * scale
+            lh = sh * scale
+            x0, y0 = self._to_display(lx, ly)
+            x1, y1 = self._to_display(lx + lw, ly + lh)
+            painter.setPen(QPen(QColor("#F0A028"), 2))
+            painter.drawRect(int(x0), int(y0), max(1, int(x1 - x0)), max(1, int(y1 - y0)))
+        # Match marker (red crosshair).
+        if self._match_global is not None:
+            frame = self._frame
+            scale = frame.pixel_scale or 1.0
+            lx = (self._match_global[0] - frame.origin_x) * scale
+            ly = (self._match_global[1] - frame.origin_y) * scale
+            mx, my = self._to_display(lx, ly)
+            painter.setPen(QPen(QColor("#FF3B30"), 2))
+            painter.drawLine(int(mx) - 10, int(my), int(mx) + 10, int(my))
+            painter.drawLine(int(mx), int(my) - 10, int(mx), int(my) + 10)
+        painter.end()
+
+    def mousePressEvent(self, event: QMouseEvent) -> None:  # noqa: N802
+        super().mousePressEvent(event)
+        if self._frame is None or self._display_rect is None:
+            return
+        if event.button() != Qt.MouseButton.LeftButton:
+            return
+        dx, dy, dw, dh = self._display_rect
+        pos = event.pos()
+        if not (dx <= pos.x() < dx + dw and dy <= pos.y() < dy + dh):
+            return
+        frame = self._frame
+        fx = int((pos.x() - dx) / dw * frame.width)
+        fy = int((pos.y() - dy) / dh * frame.height)
+        fx = max(0, min(frame.width - 1, fx))
+        fy = max(0, min(frame.height - 1, fy))
+        self.pixel_clicked.emit(fx, fy)
+
+
+class MacroBuilderDialog(QDialog):
+    def __init__(
+        self,
+        parent=None,
+        steps=(),
+        runner: MacroRunner | None = None,
+        store: MacroStore | None = None,
+        pick_region=None,
+    ) -> None:
+        super().__init__(parent)
+        self.setWindowTitle("Macro Builder")
+        self.setMinimumSize(680, 480)
+        self.resize(820, 560)
+
+        self._runner = runner or MacroRunner(
+            create_mouse(), create_keyboard(), screen=QtScreenCapture()
+        )
+        self._store = store or MacroStore()
+        self._pick_region = pick_region or self._default_pick_region
+        self._steps = list(steps)
+        self._syncing = False
+
+        self._find_palette: list = []
+        self._find_palette_dirty = False
+        self._find_frame: ScreenFrame | None = None
+        self._find_match: tuple[int, int] | None = None
+
+        root = QHBoxLayout(self)
+        root.setContentsMargins(12, 12, 12, 12)
+        root.setSpacing(12)
+
+        root.addWidget(self._build_left())
+        right = QVBoxLayout()
+        self.inspector_stack = QStackedWidget(self)
+        self._build_pages()
+        right.addWidget(self.inspector_stack, 1)
+        self.status_label = QLabel("", self)
+        self.status_label.setWordWrap(True)
+        self.status_label.setObjectName("sectionHint")
+        right.addWidget(self.status_label)
+        self._buttons = QDialogButtonBox(
+            QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel, parent=self
+        )
+        self._buttons.accepted.connect(self.accept)
+        self._buttons.rejected.connect(self.reject)
+        right.addWidget(self._buttons)
+        root.addLayout(right, 1)
+
+        self._refresh_list(select_row=0 if self._steps else None)
+        self._refresh_boxes()
+        self._on_selection_changed()
+
+    # -- construction ----------------------------------------------------------------
+    def _default_pick_region(self):
+        from steadyclick.ui.region_picker import RegionPickerDialog
+
+        dialog = RegionPickerDialog(parent=self)
+        if dialog.exec() == dialog.DialogCode.Accepted:
+            return dialog.result_region()
+        return None
+
+    def _build_left(self) -> QWidget:
+        box = QWidget(self)
+        layout = QVBoxLayout(box)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(6)
+
+        title = QLabel("Steps", self, objectName="sectionLabel")
+        layout.addWidget(title)
+        self.step_list = QListWidget(self, objectName="builderStepList")
+        self.step_list.setDragDropMode(QAbstractItemView.DragDropMode.InternalMove)
+        self.step_list.setDefaultDropAction(Qt.DropAction.MoveAction)
+        self.step_list.model().rowsMoved.connect(lambda *_a: self._sync_from_list())
+        self.step_list.currentItemChanged.connect(lambda *_a: self._on_selection_changed())
+        layout.addWidget(self.step_list, 1)
+
+        move_row = QHBoxLayout()
+        self.move_up_button = self._small_button("Move up", "builderMoveUp")
+        self.move_up_button.clicked.connect(lambda: self._move_step(-1))
+        self.move_down_button = self._small_button("Move down", "builderMoveDown")
+        self.move_down_button.clicked.connect(lambda: self._move_step(1))
+        self.duplicate_button = self._small_button("Duplicate", "builderDuplicate")
+        self.duplicate_button.clicked.connect(self._duplicate_step)
+        self.delete_button = self._small_button("Delete", "builderDelete")
+        self.delete_button.clicked.connect(self._delete_step)
+        for btn in (
+            self.move_up_button,
+            self.move_down_button,
+            self.duplicate_button,
+            self.delete_button,
+        ):
+            move_row.addWidget(btn)
+        layout.addLayout(move_row)
+
+        gallery_title = QLabel("Add step", self, objectName="sectionLabel")
+        layout.addWidget(gallery_title)
+        gallery = []
+        self.add_click_button = self._small_button("👆 Click", "builderAddClick")
+        self.add_click_button.clicked.connect(lambda: self._gallery_add(ClickStep()))
+        self.add_fixed_button = self._small_button("🎯 Fixed click", "builderAddFixed")
+        self.add_fixed_button.clicked.connect(lambda: self._gallery_add(ClickStep(x=0, y=0)))
+        self.add_find_button = self._small_button("🎨 Find color", "builderAddFind")
+        self.add_find_button.clicked.connect(
+            lambda: self._gallery_add(
+                FindColorStep(region=(0, 0, 300, 180), palette=((255, 0, 0),))
+            )
+        )
+        self.add_delay_button = self._small_button("⏱ Delay", "builderAddDelay")
+        self.add_delay_button.clicked.connect(lambda: self._gallery_add(DelayStep()))
+        self.add_key_button = self._small_button("⌨ Key", "builderAddKey")
+        self.add_key_button.clicked.connect(lambda: self._gallery_add(KeyStep()))
+        self.add_move_button = self._small_button("➡ Move", "builderAddMove")
+        self.add_move_button.clicked.connect(lambda: self._gallery_add(MoveStep()))
+        gallery = [
+            (self.add_click_button, self.add_fixed_button, self.add_find_button),
+            (self.add_delay_button, self.add_key_button, self.add_move_button),
+        ]
+        for row in gallery:
+            grow = QHBoxLayout()
+            for btn in row:
+                grow.addWidget(btn)
+            layout.addLayout(grow)
+        return box
+
+    def _small_button(self, text: str, name: str) -> QPushButton:
+        btn = QPushButton(text, self, objectName=name)
+        btn.setMinimumHeight(32)
+        return btn
+
+    def _build_pages(self) -> None:
+        self._page_click = self._build_click_page()
+        self._page_fixed = self._build_fixed_page()
+        self._page_find = self._build_find_page()
+        self._page_delay = self._build_delay_page()
+        self._page_key = self._build_key_page()
+        self._page_move = self._build_move_page()
+        for page in (
+            self._page_click,
+            self._page_fixed,
+            self._page_find,
+            self._page_delay,
+            self._page_key,
+            self._page_move,
+        ):
+            self.inspector_stack.addWidget(page)
+
+    def _button_combo(self, name: str) -> QComboBox:
+        combo = QComboBox(self, objectName=name)
+        for label, value in BUTTONS:
+            combo.addItem(label, value)
+        combo.setMinimumHeight(32)
+        combo.currentIndexChanged.connect(lambda *_a: self._apply_inspector())
+        return combo
+
+    def _spin(self, name: str, lo: int, hi: int, value: int = 0, suffix: str = "") -> QSpinBox:
+        spin = QSpinBox(self, objectName=name)
+        spin.setRange(lo, hi)
+        spin.setValue(value)
+        spin.setSuffix(suffix)
+        spin.setMinimumHeight(32)
+        spin.setMinimumWidth(100)
+        spin.valueChanged.connect(lambda *_a: self._apply_inspector())
+        return spin
+
+    def _page(self, title_text: str) -> tuple[QWidget, QVBoxLayout]:
+        page = QWidget(self)
+        layout = QVBoxLayout(page)
+        title = QLabel(title_text, self, objectName="sectionLabel")
+        layout.addWidget(title)
+        return page, layout
+
+    def _build_click_page(self) -> QWidget:
+        page, layout = self._page("Click at the current mouse position")
+        self.click_button_combo = self._button_combo("builderClickButton")
+        row = QHBoxLayout()
+        row.addWidget(QLabel("Button:", self))
+        row.addWidget(self.click_button_combo)
+        row.addStretch(1)
+        layout.addLayout(row)
+        layout.addStretch(1)
+        return page
+
+    def _build_fixed_page(self) -> QWidget:
+        page, layout = self._page("Click at a fixed position")
+        self.fixed_button_combo = self._button_combo("builderFixedButton")
+        self.fixed_x_spin = self._spin("builderFixedX", 0, 100_000)
+        self.fixed_x_spin.setPrefix("X ")
+        self.fixed_y_spin = self._spin("builderFixedY", 0, 100_000)
+        self.fixed_y_spin.setPrefix("Y ")
+        self.fixed_cursor_button = self._small_button("From cursor", "builderFixedCursor")
+        self.fixed_cursor_button.clicked.connect(self._fixed_from_cursor)
+        row = QHBoxLayout()
+        row.addWidget(QLabel("Button:", self))
+        row.addWidget(self.fixed_button_combo)
+        row.addWidget(self.fixed_x_spin)
+        row.addWidget(self.fixed_y_spin)
+        row.addWidget(self.fixed_cursor_button)
+        row.addStretch(1)
+        layout.addLayout(row)
+        layout.addStretch(1)
+        return page
+
+    def _build_delay_page(self) -> QWidget:
+        page, layout = self._page("Wait before the next step")
+        self.delay_spin = self._spin("builderDelay", 0, 60_000, 100, " ms")
+        row = QHBoxLayout()
+        row.addWidget(QLabel("Delay:", self))
+        row.addWidget(self.delay_spin)
+        row.addStretch(1)
+        layout.addLayout(row)
+        layout.addStretch(1)
+        return page
+
+    def _build_key_page(self) -> QWidget:
+        page, layout = self._page("Press a key or combination")
+        self.key_edit = QLineEdit(self, objectName="builderKeyEdit")
+        self.key_edit.setMinimumHeight(32)
+        self.key_edit.setPlaceholderText("e.g. Enter, Ctrl+Shift+Q")
+        self.key_edit.editingFinished.connect(self._apply_inspector)
+        row = QHBoxLayout()
+        row.addWidget(QLabel("Key:", self))
+        row.addWidget(self.key_edit, 1)
+        layout.addLayout(row)
+        layout.addStretch(1)
+        return page
+
+    def _build_move_page(self) -> QWidget:
+        page, layout = self._page("Move the mouse (no click)")
+        self.move_x_spin = self._spin("builderMoveX", 0, 100_000)
+        self.move_x_spin.setPrefix("X ")
+        self.move_y_spin = self._spin("builderMoveY", 0, 100_000)
+        self.move_y_spin.setPrefix("Y ")
+        row = QHBoxLayout()
+        row.addWidget(self.move_x_spin)
+        row.addWidget(self.move_y_spin)
+        row.addStretch(1)
+        layout.addLayout(row)
+        layout.addStretch(1)
+        return page
+
+    def _build_find_page(self) -> QWidget:
+        page, layout = self._page("Find a color in a box, then click it")
+        hint = QLabel(
+            "Palette = colors of the object. Scan box = where to look.",
+            self,
+            objectName="sectionHint",
+        )
+        hint.setWordWrap(True)
+        layout.addWidget(hint)
+
+        self.find_canvas = ThumbnailCanvas(parent=self)
+        self.find_canvas.pixel_clicked.connect(self._find_canvas_clicked)
+        layout.addWidget(self.find_canvas)
+
+        row = QHBoxLayout()
+        self.find_pick_object_button = self._small_button("Pick object colors", "builderPickObject")
+        self.find_pick_object_button.clicked.connect(self._find_pick_object)
+        self.find_pick_scan_button = self._small_button("Pick scan box", "builderPickScan")
+        self.find_pick_scan_button.clicked.connect(self._find_pick_scan)
+        self.find_test_scan_button = self._small_button("Test scan", "builderTestScan")
+        self.find_test_scan_button.clicked.connect(self._find_test_scan)
+        row.addWidget(self.find_pick_object_button)
+        row.addWidget(self.find_pick_scan_button)
+        row.addWidget(self.find_test_scan_button)
+        row.addStretch(1)
+        layout.addLayout(row)
+
+        palette_row = QHBoxLayout()
+        palette_row.addWidget(QLabel("Palette:", self))
+        self.find_palette_row = QWidget(self, objectName="builderPaletteRow")
+        self.find_palette_layout = QHBoxLayout(self.find_palette_row)
+        self.find_palette_layout.setContentsMargins(0, 0, 0, 0)
+        self.find_palette_layout.setSpacing(4)
+        palette_row.addWidget(self.find_palette_row, 1)
+        layout.addLayout(palette_row)
+
+        scan_row = QHBoxLayout()
+        scan_row.addWidget(QLabel("Scan box:", self))
+        self.find_x_spin = self._find_spin("X", 0)
+        self.find_y_spin = self._find_spin("Y", 0)
+        self.find_w_spin = self._find_spin("W", 300, lo=1)
+        self.find_h_spin = self._find_spin("H", 180, lo=1)
+        for spin in (self.find_x_spin, self.find_y_spin, self.find_w_spin, self.find_h_spin):
+            scan_row.addWidget(spin)
+        scan_row.addStretch(1)
+        layout.addLayout(scan_row)
+
+        box_row = QHBoxLayout()
+        box_row.addWidget(QLabel("Named box:", self))
+        self.find_box_combo = QComboBox(self, objectName="builderBoxCombo")
+        self.find_box_combo.setMinimumHeight(32)
+        self.find_box_combo.setMinimumWidth(140)
+        self.find_box_combo.currentIndexChanged.connect(self._find_apply_named_box)
+        self.find_save_box_button = self._small_button("Save box…", "builderSaveBox")
+        self.find_save_box_button.clicked.connect(self._find_save_named_box)
+        box_row.addWidget(self.find_box_combo)
+        box_row.addWidget(self.find_save_box_button)
+        box_row.addStretch(1)
+        layout.addLayout(box_row)
+
+        opt_row = QHBoxLayout()
+        self.find_button_combo = self._button_combo("builderFindButton")
+        self.find_tolerance_spin = self._spin("builderFindTolerance", 0, 64, 5)
+        self.find_not_found_combo = QComboBox(self, objectName="builderFindNotFound")
+        self.find_not_found_combo.addItem("If no match: skip step", "skip")
+        self.find_not_found_combo.addItem("If no match: stop macro", "stop")
+        self.find_not_found_combo.setMinimumHeight(32)
+        self.find_not_found_combo.currentIndexChanged.connect(lambda *_a: self._apply_inspector())
+        opt_row.addWidget(QLabel("Button:", self))
+        opt_row.addWidget(self.find_button_combo)
+        opt_row.addWidget(QLabel("Tolerance:", self))
+        opt_row.addWidget(self.find_tolerance_spin)
+        opt_row.addStretch(1)
+        layout.addLayout(opt_row)
+        layout.addWidget(self.find_not_found_combo)
+        layout.addStretch(1)
+        return page
+
+    def _find_spin(self, prefix: str, value: int, lo: int = 0) -> QSpinBox:
+        spin = self._spin(f"builderFind{prefix}", lo, 100_000, value)
+        spin.setPrefix(f"{prefix} ")
+        spin.setObjectName(f"macroFind{prefix}Spin")
+        return spin
+
+    # -- step list -------------------------------------------------------------------
+    def result_steps(self) -> list:
+        return list(self._steps)
+
+    def _refresh_list(self, select_row: int | None = None) -> None:
+        self.step_list.clear()
+        for step in self._steps:
+            item = QListWidgetItem(f"{step_icon(step)}  {step.describe()}")
+            item.setData(Qt.ItemDataRole.UserRole, step)
+            self.step_list.addItem(item)
+        if select_row is not None and 0 <= select_row < len(self._steps):
+            self.step_list.setCurrentRow(select_row)
+        self._on_selection_changed()
+
+    def _sync_from_list(self) -> None:
+        steps = []
+        for row in range(self.step_list.count()):
+            step = self.step_list.item(row).data(Qt.ItemDataRole.UserRole)
+            if step is None:
+                return
+            steps.append(step)
+        if len(steps) == len(self._steps):
+            self._steps = steps
+        self._load_current_inspector()
+
+    def _selected_index(self) -> int:
+        row = self.step_list.currentRow()
+        return row if 0 <= row < len(self._steps) else -1
+
+    def _gallery_add(self, step) -> None:
+        self._steps.append(step)
+        self._refresh_list(select_row=len(self._steps) - 1)
+
+    def _move_step(self, delta: int) -> None:
+        index = self._selected_index()
+        target = index + delta
+        if index < 0 or not (0 <= target < len(self._steps)):
+            return
+        self._steps[index], self._steps[target] = self._steps[target], self._steps[index]
+        self._refresh_list(select_row=target)
+
+    def _duplicate_step(self) -> None:
+        index = self._selected_index()
+        if index < 0:
+            return
+        copied = step_from_dict(step_to_dict(self._steps[index]))
+        self._steps.insert(index + 1, copied)
+        self._refresh_list(select_row=index + 1)
+
+    def _delete_step(self) -> None:
+        index = self._selected_index()
+        if index < 0:
+            return
+        del self._steps[index]
+        select = min(index, len(self._steps) - 1) if self._steps else None
+        self._refresh_list(select_row=select)
+
+    # -- inspector ---------------------------------------------------------------------
+    def _page_for(self, step) -> int:
+        if isinstance(step, FindColorStep):
+            return 2
+        if isinstance(step, DelayStep):
+            return 3
+        if isinstance(step, KeyStep):
+            return 4
+        if isinstance(step, MoveStep):
+            return 5
+        if isinstance(step, ClickStep):
+            return 1 if step.is_fixed else 0
+        return 0
+
+    def _on_selection_changed(self) -> None:
+        index = self._selected_index()
+        has = index >= 0
+        self.duplicate_button.setEnabled(has)
+        self.delete_button.setEnabled(has)
+        self.move_up_button.setEnabled(index > 0)
+        self.move_down_button.setEnabled(0 <= index < len(self._steps) - 1)
+        if has:
+            self._load_current_inspector()
+
+    def _load_current_inspector(self) -> None:
+        index = self._selected_index()
+        if index < 0:
+            return
+        step = self._steps[index]
+        self._syncing = True
+        try:
+            self.inspector_stack.setCurrentIndex(self._page_for(step))
+            if isinstance(step, FindColorStep):
+                self._load_find_controls(step)
+            elif isinstance(step, DelayStep):
+                self.delay_spin.setValue(step.ms)
+            elif isinstance(step, KeyStep):
+                self.key_edit.setText(step.spec)
+            elif isinstance(step, MoveStep):
+                self.move_x_spin.setValue(step.x)
+                self.move_y_spin.setValue(step.y)
+            elif isinstance(step, ClickStep):
+                if step.is_fixed:
+                    self._set_combo(self.fixed_button_combo, step.button.value)
+                    self.fixed_x_spin.setValue(step.x or 0)
+                    self.fixed_y_spin.setValue(step.y or 0)
+                else:
+                    self._set_combo(self.click_button_combo, step.button.value)
+        finally:
+            self._syncing = False
+
+    @staticmethod
+    def _set_combo(combo: QComboBox, value: str) -> None:
+        index = combo.findData(value)
+        if index >= 0:
+            combo.setCurrentIndex(index)
+
+    def _combo_button(self, combo: QComboBox) -> MouseButton:
+        return MouseButton.from_value(combo.currentData())
+
+    def _apply_inspector(self) -> None:
+        if self._syncing:
+            return
+        index = self._selected_index()
+        if index < 0:
+            return
+        step = self._steps[index]
+        page = self.inspector_stack.currentIndex()
+        try:
+            if page == 0 and isinstance(step, ClickStep):
+                self._steps[index] = replace(
+                    step, button=self._combo_button(self.click_button_combo)
+                )
+            elif page == 1 and isinstance(step, ClickStep):
+                self._steps[index] = replace(
+                    step,
+                    button=self._combo_button(self.fixed_button_combo),
+                    x=self.fixed_x_spin.value(),
+                    y=self.fixed_y_spin.value(),
+                )
+            elif page == 2 and isinstance(step, FindColorStep):
+                self._apply_find_controls(index, step)
+                return  # find apply refreshes list itself on palette changes
+            elif page == 3 and isinstance(step, DelayStep):
+                self._steps[index] = replace(step, ms=self.delay_spin.value())
+            elif page == 4 and isinstance(step, KeyStep):
+                from steadyclick.core.hotkeys import normalize_hotkey
+
+                spec = normalize_hotkey(self.key_edit.text().strip())
+                self._steps[index] = replace(step, spec=spec)
+                self.status_label.setText("")
+                self._refresh_list(select_row=index)
+                return
+            elif page == 5 and isinstance(step, MoveStep):
+                self._steps[index] = replace(
+                    step, x=self.move_x_spin.value(), y=self.move_y_spin.value()
+                )
+            else:
+                return
+        except ValueError as exc:
+            self.status_label.setText(f"Not applied: {exc}")
+            return
+        self._refresh_list(select_row=index)
+
+    def _fixed_from_cursor(self) -> None:
+        x, y = self._runner.mouse_position()
+        self._syncing = True
+        try:
+            self.fixed_x_spin.setValue(x)
+            self.fixed_y_spin.setValue(y)
+        finally:
+            self._syncing = False
+        self._apply_inspector()
+
+    # -- find-color inspector ------------------------------------------------------------
+    def _find_region(self) -> tuple[int, int, int, int]:
+        return (
+            self.find_x_spin.value(),
+            self.find_y_spin.value(),
+            self.find_w_spin.value(),
+            self.find_h_spin.value(),
+        )
+
+    def _load_find_controls(self, step: FindColorStep) -> None:
+        x, y, w, h = step.region
+        self.find_x_spin.setValue(x)
+        self.find_y_spin.setValue(y)
+        self.find_w_spin.setValue(w)
+        self.find_h_spin.setValue(h)
+        self.find_tolerance_spin.setValue(step.tolerance)
+        self._set_combo(self.find_button_combo, step.button.value)
+        self._set_combo(self.find_not_found_combo, step.on_not_found)
+        if not self._find_palette_dirty:
+            self._find_palette = list(step.palette)
+            self._refresh_find_swatches()
+        self._refresh_canvas()
+
+    def _apply_find_controls(self, index: int, step: FindColorStep) -> None:
+        if self._find_palette_dirty and not self._find_palette:
+            self.status_label.setText("Palette is empty — capture colors first.")
+            return
+        palette = tuple(self._find_palette) if self._find_palette_dirty else step.palette
+        self._steps[index] = replace(
+            step,
+            button=self._combo_button(self.find_button_combo),
+            region=self._find_region(),
+            palette=palette,
+            tolerance=self.find_tolerance_spin.value(),
+            on_not_found=str(self.find_not_found_combo.currentData()),
+        )
+        self._find_palette_dirty = False
+        self._refresh_list(select_row=index)
+
+    def _refresh_canvas(self) -> None:
+        self.find_canvas.set_frame(self._find_frame, self._find_region(), self._find_match)
+
+    def _find_pick_object(self) -> None:
+        region = self._pick_region()
+        if region is None:
+            return
+        try:
+            frame = self._runner.capture_region(region)
+        except Exception as exc:
+            self.status_label.setText(f"Capture failed: {exc}")
+            return
+        palette = list(extract_palette(frame))
+        if not palette:
+            self.status_label.setText("No colors found in that region.")
+            return
+        self._find_frame = frame
+        self._find_palette = palette
+        self._find_palette_dirty = True
+        self._find_match = None
+        self._refresh_find_swatches()
+        self._refresh_canvas()
+        self.status_label.setText(
+            f"Captured {len(palette)} colors. Click the thumbnail to add a color, "
+            "click a swatch to remove one."
+        )
+        self._apply_inspector()
+
+    def _find_pick_scan(self) -> None:
+        region = self._pick_region()
+        if region is None:
+            return
+        x, y, w, h = region
+        self._syncing = True
+        try:
+            self.find_x_spin.setValue(x)
+            self.find_y_spin.setValue(y)
+            self.find_w_spin.setValue(w)
+            self.find_h_spin.setValue(h)
+        finally:
+            self._syncing = False
+        self._refresh_canvas()
+        self._apply_inspector()
+
+    def _find_canvas_clicked(self, frame_x: int, frame_y: int) -> None:
+        if self._find_frame is None:
+            return
+        color = self._find_frame.pixel_at(frame_x, frame_y)
+        if color not in self._find_palette:
+            self._find_palette.append(color)
+        self._find_palette_dirty = True
+        self._refresh_find_swatches()
+        self._apply_inspector()
+
+    def _find_test_scan(self) -> None:
+        if not self._find_palette:
+            self.status_label.setText("Capture object colors first (Pick object colors).")
+            self._find_match = None
+            self._refresh_canvas()
+            return
+        try:
+            frame = self._runner.capture_region(self._find_region())
+        except Exception as exc:
+            self.status_label.setText(f"Test scan failed: {exc}")
+            return
+        self._find_frame = frame
+        match = self._runner.find_color_match(
+            self._find_region(), tuple(self._find_palette), self.find_tolerance_spin.value()
+        )
+        self._find_match = match
+        self._refresh_canvas()
+        if match is None:
+            self.status_label.setText("No match in the scan box — nothing was clicked.")
+        else:
+            self.status_label.setText(
+                f"Match found at ({match[0]}, {match[1]}) — nothing was clicked."
+            )
+
+    def _refresh_find_swatches(self) -> None:
+        if not hasattr(self, "find_palette_layout"):
+            return
+        layout = self.find_palette_layout
+        while layout.count():
+            item = layout.takeAt(0)
+            widget = item.widget()
+            if widget is not None:
+                widget.hide()
+                widget.setParent(None)
+                widget.deleteLater()
+        if not self._find_palette:
+            empty = QLabel("(none captured)", self.find_palette_row)
+            empty.setObjectName("sectionHint")
+            layout.addWidget(empty)
+            return
+        for index, (r, g, b) in enumerate(self._find_palette):
+            swatch = QPushButton("", self.find_palette_row)
+            swatch.setFixedSize(22, 22)
+            swatch.setStyleSheet(f"background-color: rgb({r},{g},{b}); border: 1px solid #5F6B68;")
+            swatch.setToolTip(f"rgb({r}, {g}, {b}) — click to remove")
+            swatch.clicked.connect(lambda _checked=False, i=index: self._find_remove_color(i))
+            layout.addWidget(swatch)
+        layout.addStretch(1)
+
+    def _find_remove_color(self, index: int) -> None:
+        if 0 <= index < len(self._find_palette):
+            del self._find_palette[index]
+            self._find_palette_dirty = True
+            self._refresh_find_swatches()
+            self._apply_inspector()
+
+    def _refresh_boxes(self, select_name: str | None = None) -> None:
+        if not hasattr(self, "find_box_combo"):
+            return
+        self.find_box_combo.blockSignals(True)
+        try:
+            self.find_box_combo.clear()
+            self.find_box_combo.addItem("", "")
+            self.find_box_combo.addItems(self._store.list_box_names())
+            if select_name:
+                index = self.find_box_combo.findText(select_name)
+                if index >= 0:
+                    self.find_box_combo.setCurrentIndex(index)
+        finally:
+            self.find_box_combo.blockSignals(False)
+
+    def _find_apply_named_box(self, _index: int = -1) -> None:
+        if self._syncing:
+            return
+        name = self.find_box_combo.currentText()
+        box = self._store.get_box(name) if name else None
+        if box is None:
+            return
+        x, y, w, h = box
+        self._syncing = True
+        try:
+            self.find_x_spin.setValue(x)
+            self.find_y_spin.setValue(y)
+            self.find_w_spin.setValue(w)
+            self.find_h_spin.setValue(h)
+        finally:
+            self._syncing = False
+        self._refresh_canvas()
+        self._apply_inspector()
+
+    def _find_save_named_box(self) -> None:
+        name, ok = QInputDialog.getText(self, "Save scan box", "Box name:")
+        if not ok or not name.strip():
+            return
+        self._store.save_box(name.strip(), self._find_region())
+        self._refresh_boxes(select_name=name.strip())
+        self.status_label.setText(f"Saved scan box '{name.strip()}'.")

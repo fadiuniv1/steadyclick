@@ -28,11 +28,12 @@ stops the instant you say so, and never starts by itself.
 clicks-per-second readout, mouse button, click/time limits, run stats.*
 
 <p align="center">
-  <img src="docs/images/find-color.png" alt="Find-color pixel finder in the macro panel" width="620">
+  <img src="docs/images/macro-builder.png" alt="Macro Builder popup with the find-color inspector" width="760">
 </p>
 
-*Advanced → Macro steps with the pixel finder: captured palette swatches,
-scan box, tolerance, and a Test scan result (nothing was clicked).*
+*Macro Builder popup: step list with icons, find-color inspector with
+thumbnail canvas (object box teal, scan box orange, match ✕), palette
+swatches, named scan boxes, and a Test scan result (nothing clicked).*
 
 <p align="center">
   <img src="docs/images/region-picker.png" alt="Region picker overlay" width="760">
@@ -111,37 +112,42 @@ the macro panel.
 
 ### Macros
 
-Under **Advanced → Macro steps** you can build a short sequence:
+Under **Advanced → Macro steps**, press **Edit macro…** to open the
+**Macro Builder**: a step list on the left (drag to reorder, duplicate,
+delete) and a contextual editor on the right that changes with the
+selected step type. Add steps from the gallery at the bottom left.
+Nothing runs until you press **Run macro** in the main panel.
 
-- **Add click step** — clicks the currently selected mouse button when
-  that step runs.
-- **Add fixed click** — clicks at explicit X/Y coordinates: type them, or
-  move the mouse where you want it and press **From cursor**. The step
-  moves the mouse there first, every run. Coordinates are clamped to
-  0–100000; profiles saved by earlier versions (no coordinates) still
-  load as current-position clicks.
-- **Add delay step** — waits the chosen number of milliseconds
-  (interruptible by Stop now / F12).
-- **Move up / Move down** — reorder the selected step. You can also drag
-  steps in the list to reorder them.
-- **Apply edit** — edit the selected step in place: set a delay step's
-  milliseconds with the edit spin box, or change a click step's button
-  with the mouse-button radios above.
-- **Find-color click (pixel finder)** — **Pick object colors** captures
-  a palette (up to 64 colors) from a rectangle you drag over an object;
-  click a palette swatch to remove a color (e.g. background). **Pick
-  scan box** (or the X/Y/W/H fields) chooses where to search. When the
-  step runs, the first pixel in the box matching any palette color
-  (within the tolerance, 0 = exact) is clicked with the selected button.
-  No match means no click: either skip the step or stop the macro.
-  **Test scan** reports the match location without clicking anything.
-  Screenshots are never saved or logged — only the RGB palette is kept,
-  locally in your profile file. Note this matches *any* palette color,
-  so remove background colors you don't want to trigger on; whole-object
-  template matching is roadmap work.
+Step types:
+
+- **Click** — clicks the selected mouse button where the mouse is.
+- **Fixed click** — clicks at explicit X/Y (type them or **From cursor**);
+  the mouse moves there first, every run. Coordinates are clamped to
+  0–100000; profiles from earlier versions still load.
+- **Find color (pixel finder)** — **Pick object colors** captures a
+  palette (up to 64 colors) from a rectangle you drag over an object;
+  click a swatch to remove a color (e.g. background), or click anywhere
+  on the thumbnail to add that exact pixel's color. **Pick scan box**
+  (or X/Y/W/H fields) chooses where to search — the scan box is drawn
+  on the thumbnail in orange. When the step runs, the first pixel in
+  the box matching any palette color (within the tolerance, 0 = exact)
+  is clicked. No match means no click: skip the step or stop the macro.
+  **Test scan** marks the match on the thumbnail without clicking.
+  Save the scan box under a name (**Named box**) and reuse it in other
+  steps. Screenshots are never saved or logged — only RGB palettes and
+  box coordinates are kept, locally in your profile file. Note this
+  matches *any* palette color; whole-object template matching is
+  roadmap work.
+- **Delay** — waits the chosen milliseconds (interruptible).
+- **Key** — presses a key or combination (e.g. `Ctrl+Shift+Q`).
+- **Move** — moves the mouse without clicking.
+
 - **Repeat** — runs the whole sequence 1–1000 times (hard cap).
-- **Run macro / Stop macro** — explicit start only; errors, panic, and
-  app shutdown always halt it and release pressed inputs.
+- **Run macro / Dry run / Stop macro** — explicit start only. Dry run
+  rehearses everything (including color scans) without clicking,
+  pressing keys, or moving the mouse. The running step is highlighted
+  in the panel list. Errors, panic, and app shutdown always halt the
+  macro and release pressed inputs.
 
 **Saved profiles:** give your steps a name and **Save profile**; they are
 stored locally in `macros.json` next to your settings (never synced,

@@ -40,14 +40,10 @@ from steadyclick.core.clicker import Clicker, ClickerConfig
 from steadyclick.core.config import AppConfig
 from steadyclick.core.keyboard import create_keyboard
 from steadyclick.core.macro import (
-    ClickStep,
-    DelayStep,
-    FindColorStep,
     Macro,
     MacroRunner,
 )
 from steadyclick.core.mouse import create_mouse
-from steadyclick.core.pixels import extract_palette
 from steadyclick.core.profiles import MacroStore
 from steadyclick.core.safety import (
     HARD_MAX_CLICKS,
@@ -65,6 +61,7 @@ from steadyclick.core.state import (
 )
 from steadyclick.platform.windows import foreground_window, is_foreground
 from steadyclick.ui.collapsible import CollapsibleSection
+from steadyclick.ui.macro_builder import MacroBuilderDialog, step_icon
 from steadyclick.ui.region_picker import RegionPickerDialog
 
 
@@ -91,6 +88,7 @@ class MainWindow(QMainWindow):
         self._macro_steps: list = []
         self._find_palette: list = []
         self._find_palette_dirty = False
+        self._builder_dialog = None
         self._base_config = config.sanitized()
         self.close_to_tray_enabled = self._base_config.close_to_tray
         self._quitting = False
@@ -374,8 +372,18 @@ class MainWindow(QMainWindow):
         layout.setContentsMargins(0, 4, 0, 0)
         layout.setSpacing(6)
 
+        header = QHBoxLayout()
         title = QLabel("Macro steps", self, objectName="sectionLabel")
-        layout.addWidget(title)
+        self.macro_edit_button = QPushButton("Edit macro…", self, objectName="macroEditButton")
+        self.macro_edit_button.setMinimumHeight(32)
+        self.macro_edit_button.setToolTip(
+            "Open the Macro Builder to add, edit, reorder, and find colors."
+        )
+        self.macro_edit_button.clicked.connect(self._open_macro_builder)
+        header.addWidget(title)
+        header.addStretch(1)
+        header.addWidget(self.macro_edit_button)
+        layout.addLayout(header)
 
         self.macro_step_list = QListWidget(self, objectName="macroStepList")
         self.macro_step_list.setMaximumHeight(110)
@@ -383,159 +391,6 @@ class MainWindow(QMainWindow):
         self.macro_step_list.setDefaultDropAction(Qt.DropAction.MoveAction)
         self.macro_step_list.model().rowsMoved.connect(lambda *_a: self._macro_sync_from_list())
         layout.addWidget(self.macro_step_list)
-
-        row = QHBoxLayout()
-        self.macro_add_click = QPushButton("Add click step", self, objectName="macroAddClick")
-        self.macro_add_click.setMinimumHeight(32)
-        self.macro_add_click.clicked.connect(self._macro_add_click_step)
-        self.macro_delay_spin = QSpinBox(self, objectName="macroDelaySpin")
-        self.macro_delay_spin.setRange(0, 60_000)
-        self.macro_delay_spin.setValue(250)
-        self.macro_delay_spin.setSuffix(" ms")
-        self.macro_delay_spin.setMinimumHeight(32)
-        self.macro_delay_spin.setMinimumWidth(110)
-        self.macro_add_delay = QPushButton("Add delay step", self, objectName="macroAddDelay")
-        self.macro_add_delay.setMinimumHeight(32)
-        self.macro_add_delay.clicked.connect(self._macro_add_delay_step)
-        row.addWidget(self.macro_add_click)
-        row.addWidget(self.macro_delay_spin)
-        row.addWidget(self.macro_add_delay)
-        row.addStretch(1)
-        layout.addLayout(row)
-
-        fixed_row = QHBoxLayout()
-        fixed_label = QLabel("Fixed click:", self)
-        self.macro_x_spin = QSpinBox(self, objectName="macroXSpin")
-        self.macro_x_spin.setRange(0, 100_000)
-        self.macro_x_spin.setPrefix("X ")
-        self.macro_x_spin.setMinimumHeight(32)
-        self.macro_x_spin.setMinimumWidth(100)
-        self.macro_y_spin = QSpinBox(self, objectName="macroYSpin")
-        self.macro_y_spin.setRange(0, 100_000)
-        self.macro_y_spin.setPrefix("Y ")
-        self.macro_y_spin.setMinimumHeight(32)
-        self.macro_y_spin.setMinimumWidth(100)
-        self.macro_cursor_button = QPushButton("From cursor", self, objectName="macroCursorButton")
-        self.macro_cursor_button.setMinimumHeight(32)
-        self.macro_cursor_button.clicked.connect(self._macro_use_cursor_position)
-        self.macro_add_fixed_click = QPushButton(
-            "Add fixed click", self, objectName="macroAddFixedClick"
-        )
-        self.macro_add_fixed_click.setMinimumHeight(32)
-        self.macro_add_fixed_click.clicked.connect(self._macro_add_fixed_click_step)
-        fixed_row.addWidget(fixed_label)
-        fixed_row.addWidget(self.macro_x_spin)
-        fixed_row.addWidget(self.macro_y_spin)
-        fixed_row.addWidget(self.macro_cursor_button)
-        fixed_row.addWidget(self.macro_add_fixed_click)
-        fixed_row.addStretch(1)
-        layout.addLayout(fixed_row)
-
-        find_row = QHBoxLayout()
-        self.macro_pick_object = QPushButton(
-            "Pick object colors", self, objectName="macroPickObject"
-        )
-        self.macro_pick_object.setMinimumHeight(32)
-        self.macro_pick_object.setToolTip(
-            "Drag over the object on screen to capture its colors. Nothing is clicked."
-        )
-        self.macro_pick_object.clicked.connect(self._macro_pick_object)
-        self.macro_pick_scan = QPushButton("Pick scan box", self, objectName="macroPickScan")
-        self.macro_pick_scan.setMinimumHeight(32)
-        self.macro_pick_scan.clicked.connect(self._macro_pick_scan_box)
-        self.macro_test_scan = QPushButton("Test scan", self, objectName="macroTestScan")
-        self.macro_test_scan.setMinimumHeight(32)
-        self.macro_test_scan.setToolTip("Check for a match now — reports it, clicks nothing.")
-        self.macro_test_scan.clicked.connect(self._macro_test_scan)
-        find_row.addWidget(self.macro_pick_object)
-        find_row.addWidget(self.macro_pick_scan)
-        find_row.addWidget(self.macro_test_scan)
-        find_row.addStretch(1)
-        layout.addLayout(find_row)
-
-        palette_row = QHBoxLayout()
-        palette_label = QLabel("Palette:", self)
-        self.macro_palette_row = QWidget(self, objectName="macroPaletteRow")
-        self.macro_palette_layout = QHBoxLayout(self.macro_palette_row)
-        self.macro_palette_layout.setContentsMargins(0, 0, 0, 0)
-        self.macro_palette_layout.setSpacing(4)
-        self.macro_palette_clear = QPushButton("Clear colors", self, objectName="macroPaletteClear")
-        self.macro_palette_clear.setMinimumHeight(28)
-        self.macro_palette_clear.clicked.connect(self._macro_clear_palette)
-        palette_row.addWidget(palette_label)
-        palette_row.addWidget(self.macro_palette_row, 1)
-        palette_row.addWidget(self.macro_palette_clear)
-        layout.addLayout(palette_row)
-
-        scan_row = QHBoxLayout()
-        scan_label = QLabel("Scan box:", self)
-        self.macro_find_x_spin = self._find_spin("X", 0, 0, 100_000)
-        self.macro_find_y_spin = self._find_spin("Y", 0, 0, 100_000)
-        self.macro_find_w_spin = self._find_spin("W", 300, 1, 100_000)
-        self.macro_find_h_spin = self._find_spin("H", 180, 1, 100_000)
-        scan_row.addWidget(scan_label)
-        scan_row.addWidget(self.macro_find_x_spin)
-        scan_row.addWidget(self.macro_find_y_spin)
-        scan_row.addWidget(self.macro_find_w_spin)
-        scan_row.addWidget(self.macro_find_h_spin)
-        scan_row.addStretch(1)
-        layout.addLayout(scan_row)
-
-        find_row2 = QHBoxLayout()
-        tol_label = QLabel("Tolerance:", self)
-        self.macro_tolerance_spin = QSpinBox(self, objectName="macroToleranceSpin")
-        self.macro_tolerance_spin.setRange(0, 64)
-        self.macro_tolerance_spin.setValue(5)
-        self.macro_tolerance_spin.setMinimumHeight(32)
-        self.macro_tolerance_spin.setMinimumWidth(80)
-        self.macro_tolerance_spin.setToolTip(
-            "Per-channel color tolerance (0 = exact). Higher matches more loosely."
-        )
-        self.macro_not_found_combo = QComboBox(self, objectName="macroNotFoundCombo")
-        self.macro_not_found_combo.addItem("If no match: skip step", "skip")
-        self.macro_not_found_combo.addItem("If no match: stop macro", "stop")
-        self.macro_not_found_combo.setMinimumHeight(32)
-        self.macro_add_find_click = QPushButton(
-            "Add find-color click", self, objectName="macroAddFindClick"
-        )
-        self.macro_add_find_click.setMinimumHeight(32)
-        self.macro_add_find_click.setToolTip(
-            "Clicks the first pixel in the scan box matching any palette color."
-        )
-        self.macro_add_find_click.clicked.connect(self._macro_add_find_color_step)
-        find_row2.addWidget(tol_label)
-        find_row2.addWidget(self.macro_tolerance_spin)
-        find_row2.addWidget(self.macro_not_found_combo)
-        find_row2.addWidget(self.macro_add_find_click)
-        find_row2.addStretch(1)
-        layout.addLayout(find_row2)
-
-        edit_row = QHBoxLayout()
-        self.macro_move_up = QPushButton("Move up", self, objectName="macroMoveUp")
-        self.macro_move_up.setMinimumHeight(32)
-        self.macro_move_up.clicked.connect(lambda: self._macro_move_step(-1))
-        self.macro_move_down = QPushButton("Move down", self, objectName="macroMoveDown")
-        self.macro_move_down.setMinimumHeight(32)
-        self.macro_move_down.clicked.connect(lambda: self._macro_move_step(1))
-        edit_label = QLabel("Selected step:", self)
-        self.macro_edit_delay_spin = QSpinBox(self, objectName="macroEditDelaySpin")
-        self.macro_edit_delay_spin.setRange(0, 60_000)
-        self.macro_edit_delay_spin.setSuffix(" ms")
-        self.macro_edit_delay_spin.setMinimumHeight(32)
-        self.macro_edit_delay_spin.setMinimumWidth(100)
-        self.macro_apply_edit = QPushButton("Apply edit", self, objectName="macroApplyEdit")
-        self.macro_apply_edit.setMinimumHeight(32)
-        self.macro_apply_edit.clicked.connect(self._macro_apply_edit)
-        edit_row.addWidget(self.macro_move_up)
-        edit_row.addWidget(self.macro_move_down)
-        edit_row.addWidget(edit_label)
-        edit_row.addWidget(self.macro_edit_delay_spin)
-        edit_row.addWidget(self.macro_apply_edit)
-        edit_row.addStretch(1)
-        layout.addLayout(edit_row)
-        self.macro_step_list.currentItemChanged.connect(
-            lambda *_a: self._macro_on_selection_changed()
-        )
 
         row2 = QHBoxLayout()
         self.macro_remove_step = QPushButton("Remove selected", self, objectName="macroRemoveStep")
@@ -559,11 +414,20 @@ class MainWindow(QMainWindow):
         row3 = QHBoxLayout()
         self.macro_run_button = QPushButton("Run macro", self, objectName="macroRunButton")
         self.macro_run_button.setMinimumHeight(36)
-        self.macro_run_button.clicked.connect(self._on_macro_run)
+        self.macro_run_button.clicked.connect(lambda _checked=False: self._on_macro_run())
+        self.macro_dry_run_button = QPushButton("Dry run", self, objectName="macroDryRunButton")
+        self.macro_dry_run_button.setMinimumHeight(36)
+        self.macro_dry_run_button.setToolTip(
+            "Rehearse the macro without clicking or pressing keys."
+        )
+        self.macro_dry_run_button.clicked.connect(
+            lambda _checked=False: self._on_macro_run(dry_run=True)
+        )
         self.macro_stop_button = QPushButton("Stop macro", self, objectName="macroStopButton")
         self.macro_stop_button.setMinimumHeight(36)
         self.macro_stop_button.clicked.connect(self._on_macro_stop)
         row3.addWidget(self.macro_run_button)
+        row3.addWidget(self.macro_dry_run_button)
         row3.addWidget(self.macro_stop_button)
         row3.addStretch(1)
         layout.addLayout(row3)
@@ -597,20 +461,43 @@ class MainWindow(QMainWindow):
         self.macro_status_label.setWordWrap(True)
         layout.addWidget(self.macro_status_label)
         self._macro_refresh_profiles()
-        self._macro_refresh_palette_swatches()
-        self._macro_on_selection_changed()
         if self.macro_store.load_errors:
             self.macro_status_label.setText(" ".join(self.macro_store.load_errors))
         return panel
 
-    # -- macro panel actions ----------------------------------------------------------
+    def _set_macro_steps(self, steps) -> None:
+        self._macro_steps = list(steps)
+        self._macro_refresh_list()
+
+    def _open_macro_builder(self) -> None:
+        if self._builder_dialog is not None:
+            self._builder_dialog.raise_()
+            self._builder_dialog.activateWindow()
+            return
+        dialog = MacroBuilderDialog(
+            parent=self,
+            steps=list(self._macro_steps),
+            runner=self.macro_runner,
+            store=self.macro_store,
+            pick_region=self._pick_region,
+        )
+        self._builder_dialog = dialog
+        dialog.finished.connect(lambda result: self._on_builder_finished(dialog, result))
+        dialog.show()
+
+    def _on_builder_finished(self, dialog, result) -> None:
+        if result == int(dialog.DialogCode.Accepted):
+            self._set_macro_steps(dialog.result_steps())
+        self._builder_dialog = None
+        dialog.deleteLater()
+
     def macro_steps(self) -> tuple:
         return tuple(self._macro_steps)
 
     def _macro_refresh_list(self, select_row: int | None = None) -> None:
         self.macro_step_list.clear()
         for step in self._macro_steps:
-            item = QListWidgetItem(step.describe())
+            item = QListWidgetItem(f"{step_icon(step)}  {step.describe()}")
             item.setData(Qt.ItemDataRole.UserRole, step)
             self.macro_step_list.addItem(item)
         if select_row is not None and 0 <= select_row < len(self._macro_steps):
@@ -634,60 +521,12 @@ class MainWindow(QMainWindow):
         return row if 0 <= row < len(self._macro_steps) else -1
 
     def _macro_on_selection_changed(self) -> None:
-        if not hasattr(self, "macro_apply_edit"):
+        # Panel-side selection only drives Remove/Clear enablement;
+        # step editing lives in the Macro Builder popup.
+        if not hasattr(self, "macro_remove_step"):
             return
-        index = self._selected_step_index()
-        step = self._macro_steps[index] if index >= 0 else None
-        self.macro_apply_edit.setEnabled(isinstance(step, (ClickStep, DelayStep, FindColorStep)))
-        self.macro_move_up.setEnabled(index > 0)
-        self.macro_move_down.setEnabled(0 <= index < len(self._macro_steps) - 1)
-        self.macro_remove_step.setEnabled(step is not None)
-        if isinstance(step, DelayStep):
-            self.macro_edit_delay_spin.setValue(step.ms)
-        if isinstance(step, FindColorStep):
-            self._load_find_color_controls(step)
-
-    def _macro_move_step(self, delta: int) -> None:
-        index = self._selected_step_index()
-        target = index + delta
-        if index < 0 or not (0 <= target < len(self._macro_steps)):
-            return
-        self._macro_steps[index], self._macro_steps[target] = (
-            self._macro_steps[target],
-            self._macro_steps[index],
-        )
-        self._macro_refresh_list(select_row=target)
-
-    def _macro_apply_edit(self) -> None:
-        index = self._selected_step_index()
-        if index < 0:
-            return
-        step = self._macro_steps[index]
-        if isinstance(step, DelayStep):
-            self._macro_steps[index] = replace(step, ms=self.macro_edit_delay_spin.value())
-        elif isinstance(step, FindColorStep):
-            if self._find_palette_dirty and not self._find_palette:
-                self.macro_status_label.setText(
-                    "Palette is empty — capture colors first, edit cancelled."
-                )
-                return
-            palette = tuple(self._find_palette) if self._find_palette_dirty else step.palette
-            self._macro_steps[index] = replace(
-                step,
-                button=self._selected_button(),
-                region=self._find_region(),
-                palette=palette,
-                tolerance=self.macro_tolerance_spin.value(),
-                on_not_found=str(self.macro_not_found_combo.currentData()),
-            )
-            self._find_palette_dirty = False
-        elif isinstance(step, ClickStep):
-            button = MouseButton.LEFT
-            checked = self._button_group.checkedButton()
-            if checked is not None:
-                button = MouseButton.from_value(checked.property("mouseButton"))
-            self._macro_steps[index] = replace(step, button=button)
-        self._macro_refresh_list(select_row=index)
+        has_selection = self._selected_step_index() >= 0
+        self.macro_remove_step.setEnabled(has_selection)
 
     def _macro_refresh_profiles(self, select_name: str | None = None) -> None:
         self.macro_profile_combo.clear()
@@ -732,175 +571,11 @@ class MainWindow(QMainWindow):
         else:
             self.macro_status_label.setText("No profile selected to delete.")
 
-    def _selected_button(self) -> MouseButton:
-        checked = self._button_group.checkedButton()
-        if checked is None:
-            return MouseButton.LEFT
-        return MouseButton.from_value(checked.property("mouseButton"))
-
-    def _macro_add_click_step(self) -> None:
-        self._macro_steps.append(ClickStep(self._selected_button()))
-        self._macro_refresh_list(select_row=len(self._macro_steps) - 1)
-
-    def _macro_add_fixed_click_step(self) -> None:
-        step = ClickStep(
-            self._selected_button(), x=self.macro_x_spin.value(), y=self.macro_y_spin.value()
-        )
-        self._macro_steps.append(step)
-        self._macro_refresh_list(select_row=len(self._macro_steps) - 1)
-
-    def _macro_use_cursor_position(self) -> None:
-        x, y = self.macro_runner.mouse_position()
-        self.macro_x_spin.setValue(x)
-        self.macro_y_spin.setValue(y)
-
-    def _find_spin(self, prefix: str, value: int, lo: int, hi: int) -> QSpinBox:
-        spin = QSpinBox(self)
-        spin.setObjectName(f"macroFind{prefix}Spin")
-        spin.setRange(lo, hi)
-        spin.setValue(value)
-        spin.setPrefix(f"{prefix} ")
-        spin.setMinimumHeight(32)
-        spin.setMinimumWidth(92)
-        return spin
-
-    def _find_region(self) -> tuple[int, int, int, int]:
-        return (
-            self.macro_find_x_spin.value(),
-            self.macro_find_y_spin.value(),
-            self.macro_find_w_spin.value(),
-            self.macro_find_h_spin.value(),
-        )
-
     def _pick_region(self) -> tuple[int, int, int, int] | None:
         dialog = RegionPickerDialog(parent=self)
         if dialog.exec() == dialog.DialogCode.Accepted:
             return dialog.result_region()
         return None
-
-    def _macro_pick_object(self) -> None:
-        region = self._pick_region()
-        if region is None:
-            return
-        try:
-            frame = self.macro_runner.capture_region(region)
-        except Exception as exc:
-            self.macro_status_label.setText(f"Capture failed: {exc}")
-            return
-        palette = list(extract_palette(frame))
-        if not palette:
-            self.macro_status_label.setText("No colors found in that region.")
-            return
-        self._find_palette = palette
-        self._find_palette_dirty = True
-        self._macro_refresh_palette_swatches()
-        self.macro_status_label.setText(
-            f"Captured {len(palette)} colors. Pick a scan box, "
-            "then Add find-color click. (Click a swatch to remove a color.)"
-        )
-
-    def _macro_pick_scan_box(self) -> None:
-        region = self._pick_region()
-        if region is None:
-            return
-        x, y, w, h = region
-        self.macro_find_x_spin.setValue(x)
-        self.macro_find_y_spin.setValue(y)
-        self.macro_find_w_spin.setValue(w)
-        self.macro_find_h_spin.setValue(h)
-
-    def _macro_refresh_palette_swatches(self) -> None:
-        if not hasattr(self, "macro_palette_layout"):
-            return
-        layout = self.macro_palette_layout
-        while layout.count():
-            item = layout.takeAt(0)
-            widget = item.widget()
-            if widget is not None:
-                # Hide + detach now: deleteLater alone leaves the old
-                # widget painted over the new swatches until deletion runs.
-                widget.hide()
-                widget.setParent(None)
-                widget.deleteLater()
-        if not self._find_palette:
-            empty = QLabel("(none captured)", self.macro_palette_row)
-            empty.setObjectName("sectionHint")
-            layout.addWidget(empty)
-            return
-        for index, (r, g, b) in enumerate(self._find_palette):
-            swatch = QPushButton("", self.macro_palette_row)
-            swatch.setFixedSize(22, 22)
-            swatch.setStyleSheet(f"background-color: rgb({r},{g},{b}); border: 1px solid #5F6B68;")
-            swatch.setToolTip(f"rgb({r}, {g}, {b}) — click to remove")
-            swatch.clicked.connect(
-                lambda _checked=False, i=index: self._macro_remove_palette_color(i)
-            )
-            layout.addWidget(swatch)
-        layout.addStretch(1)
-
-    def _macro_remove_palette_color(self, index: int) -> None:
-        if 0 <= index < len(self._find_palette):
-            del self._find_palette[index]
-            self._find_palette_dirty = True
-            self._macro_refresh_palette_swatches()
-
-    def _macro_clear_palette(self) -> None:
-        self._find_palette = []
-        self._find_palette_dirty = True
-        self._macro_refresh_palette_swatches()
-
-    def _load_find_color_controls(self, step: FindColorStep) -> None:
-        x, y, w, h = step.region
-        self.macro_find_x_spin.setValue(x)
-        self.macro_find_y_spin.setValue(y)
-        self.macro_find_w_spin.setValue(w)
-        self.macro_find_h_spin.setValue(h)
-        self.macro_tolerance_spin.setValue(step.tolerance)
-        index = self.macro_not_found_combo.findData(step.on_not_found)
-        if index >= 0:
-            self.macro_not_found_combo.setCurrentIndex(index)
-        if not self._find_palette_dirty:
-            self._find_palette = list(step.palette)
-            self._macro_refresh_palette_swatches()
-
-    def _macro_add_find_color_step(self) -> None:
-        if not self._find_palette:
-            self.macro_status_label.setText("Capture object colors first (Pick object colors).")
-            return
-        step = FindColorStep(
-            button=self._selected_button(),
-            region=self._find_region(),
-            palette=tuple(self._find_palette),
-            tolerance=self.macro_tolerance_spin.value(),
-            on_not_found=str(self.macro_not_found_combo.currentData()),
-        )
-        self._macro_steps.append(step)
-        self._find_palette_dirty = False
-        self._macro_refresh_list(select_row=len(self._macro_steps) - 1)
-
-    def _macro_test_scan(self) -> None:
-        if not self._find_palette:
-            self.macro_status_label.setText("Capture object colors first (Pick object colors).")
-            return
-        try:
-            match = self.macro_runner.find_color_match(
-                self._find_region(),
-                tuple(self._find_palette),
-                self.macro_tolerance_spin.value(),
-            )
-        except Exception as exc:
-            self.macro_status_label.setText(f"Test scan failed: {exc}")
-            return
-        if match is None:
-            self.macro_status_label.setText("No match in the scan box — nothing was clicked.")
-        else:
-            self.macro_status_label.setText(
-                f"Match found at ({match[0]}, {match[1]}) — nothing was clicked."
-            )
-
-    def _macro_add_delay_step(self) -> None:
-        self._macro_steps.append(DelayStep(self.macro_delay_spin.value()))
-        self._macro_refresh_list(select_row=len(self._macro_steps) - 1)
 
     def _macro_remove_step(self) -> None:
         row = self.macro_step_list.currentRow()
@@ -913,7 +588,7 @@ class MainWindow(QMainWindow):
         self._macro_steps.clear()
         self._macro_refresh_list()
 
-    def _on_macro_run(self) -> None:
+    def _on_macro_run(self, dry_run: bool = False) -> None:
         if not self._macro_steps:
             self.macro_status_label.setText("Add at least one step first.")
             return
@@ -922,7 +597,7 @@ class MainWindow(QMainWindow):
             steps=tuple(self._macro_steps),
             loops=self.macro_loops_spin.value(),
         )
-        if not self.macro_runner.start(macro):
+        if not self.macro_runner.start(macro, dry_run=dry_run):
             self.macro_status_label.setText("Macro already running.")
             return
         self._update_macro_status()
@@ -937,12 +612,16 @@ class MainWindow(QMainWindow):
         snap = self.macro_runner.snapshot()
         running = snap.is_running
         self.macro_run_button.setEnabled(not running)
+        self.macro_dry_run_button.setEnabled(not running)
         self.macro_stop_button.setEnabled(running)
+        if running and 0 <= snap.step_index < len(self._macro_steps):
+            self.macro_step_list.setCurrentRow(snap.step_index)
         if running:
             total = max(1, len(self._macro_steps))
             index = min(snap.step_index + 1, total)
+            mode = "Dry run" if snap.dry_run else "Running"
             self.macro_status_label.setText(
-                f"Running: step {index} of {total}, "
+                f"{mode}: step {index} of {total}, "
                 f"loop {snap.loops_done + 1}, {snap.steps_done} steps done."
             )
         elif snap.state.value == "error":

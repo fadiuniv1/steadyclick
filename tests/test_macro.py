@@ -311,6 +311,40 @@ def _fake_screen(frame, on_capture=None):
     return FakeScreen(frame, on_capture=on_capture)
 
 
+def test_dry_run_suppresses_all_outputs(rig):
+    runner, mouse, keyboard = rig
+    macro = Macro(
+        "dry",
+        steps=(ClickStep(), KeyStep("a"), MoveStep(10, 10), DelayStep(10)),
+    )
+    assert runner.start(macro, dry_run=True)
+    assert wait_until(lambda: runner.snapshot().state is MacroState.STOPPED)
+    snap = runner.snapshot()
+    assert snap.dry_run is True
+    assert snap.steps_done == 4
+    assert mouse.clicks == [] and mouse.moves == []
+    assert keyboard.taps == []
+
+
+def test_dry_run_find_color_captures_but_never_clicks(rig):
+    from steadyclick.core.macro import FindColorStep
+
+    runner, mouse, _ = rig
+    step = FindColorStep(region=(100, 200, 3, 2), palette=(RED,))
+    assert runner.start(Macro("dryfind", steps=(step,)), dry_run=True)
+    assert wait_until(lambda: runner.snapshot().state is MacroState.STOPPED)
+    assert runner.snapshot().steps_done == 1
+    assert mouse.clicks == [] and mouse.moves == []
+
+
+def test_normal_run_snapshot_is_not_dry(rig):
+    runner, _, _ = rig
+    assert runner.start(Macro("wet", steps=(ClickStep(),)))
+    assert wait_until(lambda: runner.snapshot().steps_done == 1)
+    assert runner.snapshot().dry_run is False
+    runner.stop()
+
+
 def test_macro_from_dict_rejects_garbage():
     from steadyclick.core.macro import step_from_dict
 

@@ -89,6 +89,38 @@ def test_failed_save_preserves_previous_file(tmp_path, monkeypatch):
     assert path.read_text(encoding="utf-8") == before
 
 
+def test_named_boxes_round_trip_and_clamp(tmp_path):
+    path = tmp_path / "macros.json"
+    store = MacroStore(path)
+    assert store.list_box_names() == []
+    assert store.get_box("missing") is None
+    store.save_box("login area", (-5, 10, 0, 999999))
+    assert store.get_box("login area") == (0, 10, 1, 100_000)
+    assert MacroStore(path).list_box_names() == ["login area"]
+    assert store.delete_box("login area") is True
+    assert store.delete_box("login area") is False
+
+
+def test_boxes_coexist_with_macros_and_legacy_files(tmp_path):
+    path = tmp_path / "macros.json"
+    store = MacroStore(path)
+    store.save(sample("demo"))
+    store.save_box("corner", (1, 2, 3, 4))
+    reopened = MacroStore(path)
+    assert reopened.get("demo") == sample("demo")
+    assert reopened.get_box("corner") == (1, 2, 3, 4)
+
+    # Legacy file without a "boxes" key loads with an empty box map.
+    import json
+
+    data = json.loads(path.read_text(encoding="utf-8"))
+    del data["boxes"]
+    path.write_text(json.dumps(data), encoding="utf-8")
+    legacy = MacroStore(path)
+    assert legacy.list_box_names() == []
+    assert legacy.get("demo") == sample("demo")
+
+
 def test_default_path_is_next_to_config():
     p = default_macros_path()
     assert p.name == "macros.json"

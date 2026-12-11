@@ -260,6 +260,7 @@ class MacroSnapshot:
     elapsed_ms: int
     last_stop_reason: StopReason
     last_error: str | None
+    dry_run: bool = False
 
     @property
     def is_running(self) -> bool:
@@ -298,6 +299,7 @@ class MacroRunner:
         self._last_stop_reason = StopReason.NONE
         self._last_error: str | None = None
         self._last_button = MouseButton.LEFT
+        self._dry_run = False
 
     def snapshot(self) -> MacroSnapshot:
         with self._lock:
@@ -312,6 +314,7 @@ class MacroRunner:
                 elapsed_ms=max(0, elapsed),
                 last_stop_reason=self._last_stop_reason,
                 last_error=self._last_error,
+                dry_run=self._dry_run,
             )
 
     def mouse_position(self) -> tuple[int, int]:
@@ -347,12 +350,13 @@ class MacroRunner:
             with suppress(Exception):
                 self._on_snapshot(self.snapshot())
 
-    def start(self, macro: Macro) -> bool:
+    def start(self, macro: Macro, dry_run: bool = False) -> bool:
         if not macro.steps:
             return False
         with self._lock:
             if self._shutdown or self._state is MacroState.RUNNING:
                 return False
+            self._dry_run = bool(dry_run)
             self._generation += 1
             generation = self._generation
             self._state = MacroState.RUNNING
@@ -419,12 +423,18 @@ class MacroRunner:
         """Execute one step. Returns False if a stop was requested mid-step."""
         if isinstance(step, ClickStep):
             self._last_button = step.button
+            if self._dry_run:
+                return True  # rehearsal only: capture/timing, no real input
             if step.is_fixed:
                 self._mouse.move(step.x, step.y)
             self._mouse.click(step.button)
         elif isinstance(step, KeyStep):
+            if self._dry_run:
+                return True
             self._keyboard.tap(step.spec)
         elif isinstance(step, MoveStep):
+            if self._dry_run:
+                return True
             self._mouse.move(step.x, step.y)
         elif isinstance(step, FindColorStep):
             return self._execute_find_color(step, stop_event)
@@ -448,6 +458,8 @@ class MacroRunner:
             return True
         if stop_event.is_set():
             return False
+        if self._dry_run:
+            return True  # capture/match evaluated, but nothing is clicked
         global_x, global_y = self._global_match(frame, match)
         self._last_button = step.button
         self._mouse.move(global_x, global_y)
