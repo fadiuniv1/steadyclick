@@ -88,13 +88,23 @@ Under **Advanced → Macro steps** you can build a short sequence:
   that step runs.
 - **Add delay step** — waits the chosen number of milliseconds
   (interruptible by Stop now / F12).
+- **Move up / Move down** — reorder the selected step.
+- **Apply edit** — edit the selected step in place: set a delay step's
+  milliseconds with the edit spin box, or change a click step's button
+  with the mouse-button radios above.
 - **Repeat** — runs the whole sequence 1–1000 times (hard cap).
 - **Run macro / Stop macro** — explicit start only; errors, panic, and
   app shutdown always halt it and release pressed inputs.
 
-This is the macro foundation. Planned next (see the plan in
-`docs/superpowers/plans/`): recording steps from live input, fixed-position
-click steps, key chords, step reordering/editing, and saved macro profiles.
+**Saved profiles:** give your steps a name and **Save profile**; they are
+stored locally in `macros.json` next to your settings (never synced,
+never logged) and can be reloaded or deleted from the profile row.
+Loading a profile fills the editor — nothing runs until you press
+**Run macro**. Corrupt profile entries are skipped with a message.
+
+Planned next (see the plans in `docs/superpowers/plans/`): recording steps
+from live input (with its own privacy safeguards), fixed-position click
+steps, and key chords/hold steps.
 
 ## Command line
 

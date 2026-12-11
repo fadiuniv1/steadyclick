@@ -186,6 +186,21 @@ QFrame#statCard {{
     border: 1px solid {c["line"]};
     border-radius: 9px;
 }}
+QListWidget {{
+    background: {c["paper"]};
+    color: {c["ink"]};
+    border: 1px solid {c["line"]};
+    border-radius: 6px;
+    padding: 4px;
+}}
+QListWidget::item {{
+    color: {c["ink"]};
+    padding: 3px 6px;
+}}
+QListWidget::item:selected {{
+    background: {c["running_bg"]};
+    color: {c["ink"]};
+}}
 QToolTip {{
     background: {c["ink"]};
     color: {c["paper"]};

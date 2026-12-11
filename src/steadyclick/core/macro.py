@@ -85,6 +85,36 @@ class MoveStep:
 MacroStep = ClickStep | KeyStep | DelayStep | MoveStep
 
 
+def step_to_dict(step) -> dict:
+    if isinstance(step, ClickStep):
+        return {"type": "click", "button": step.button.value}
+    if isinstance(step, KeyStep):
+        return {"type": "key", "spec": step.spec}
+    if isinstance(step, DelayStep):
+        return {"type": "delay", "ms": step.ms}
+    if isinstance(step, MoveStep):
+        return {"type": "move", "x": step.x, "y": step.y}
+    raise TypeError(f"Cannot serialize step: {step!r}")
+
+
+def step_from_dict(data) -> MacroStep:
+    if not isinstance(data, dict):
+        raise ValueError(f"Macro step must be an object, got {type(data).__name__}.")
+    kind = data.get("type")
+    if kind == "click":
+        return ClickStep(MouseButton.from_value(data.get("button")))
+    if kind == "key":
+        spec = data.get("spec")
+        if not isinstance(spec, str) or not spec.strip():
+            raise ValueError("Key step needs a non-empty 'spec'.")
+        return KeyStep(spec)  # ValueError propagates for invalid specs
+    if kind == "delay":
+        return DelayStep(data.get("ms", 100))
+    if kind == "move":
+        return MoveStep(data.get("x", 0), data.get("y", 0))
+    raise ValueError(f"Unknown macro step type: {kind!r}")
+
+
 @dataclass(frozen=True, slots=True)
 class Macro:
     name: str = "Macro"
@@ -94,6 +124,26 @@ class Macro:
     def __post_init__(self) -> None:
         object.__setattr__(self, "steps", tuple(self.steps))
         object.__setattr__(self, "loops", _clamp_int(self.loops, 1, HARD_MAX_LOOPS, 1))
+
+    def to_dict(self) -> dict:
+        return {
+            "name": str(self.name),
+            "loops": self.loops,
+            "steps": [step_to_dict(step) for step in self.steps],
+        }
+
+    @classmethod
+    def from_dict(cls, data) -> Macro:
+        if not isinstance(data, dict):
+            raise ValueError(f"Macro must be an object, got {type(data).__name__}.")
+        steps_data = data.get("steps", [])
+        if not isinstance(steps_data, (list, tuple)):
+            raise ValueError("Macro 'steps' must be a list.")
+        return cls(
+            name=str(data.get("name") or "Macro"),
+            steps=tuple(step_from_dict(item) for item in steps_data),
+            loops=data.get("loops", 1),
+        )
 
 
 @dataclass(frozen=True, slots=True)

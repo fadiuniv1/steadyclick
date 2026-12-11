@@ -10,14 +10,16 @@ from steadyclick.ui.main_window import MainWindow
 
 
 @pytest.fixture
-def rig(qtbot):
+def rig(qtbot, tmp_path):
     mouse = FakeMouse()
     clicker = Clicker(mouse)
     from fakes import FakeKeyboard
     from steadyclick.core.macro import MacroRunner
+    from steadyclick.core.profiles import MacroStore
 
     runner = MacroRunner(mouse, FakeKeyboard())
-    window = MainWindow(AppConfig(), clicker, macro_runner=runner)
+    store = MacroStore(tmp_path / "macros.json")
+    window = MainWindow(AppConfig(), clicker, macro_runner=runner, macro_store=store)
     qtbot.addWidget(window)
     window.show()
     yield mouse, clicker, window
@@ -237,3 +239,124 @@ def test_macro_run_executes_steps(rig, qtbot):
     window.macro_run_button.click()
     assert wait_until(lambda: mouse.count >= 2)
     assert wait_until(lambda: window.macro_runner.snapshot().state.value == "stopped")
+
+
+def _add_click_and_delay(window, delay_ms=250):
+    window.macro_add_click.click()
+    window.macro_delay_spin.setValue(delay_ms)
+    window.macro_add_delay.click()
+
+
+def test_macro_move_step_up_down(rig, qtbot):
+    _, _, window = rig
+    from steadyclick.core.macro import ClickStep, DelayStep
+
+    window.advanced_section.set_expanded(True)
+    _add_click_and_delay(window)
+    # Move the delay step (row 1) up.
+    window.macro_step_list.setCurrentRow(1)
+    window.macro_move_up.click()
+    steps = window.macro_steps()
+    assert isinstance(steps[0], DelayStep) and isinstance(steps[1], ClickStep)
+    assert window.macro_step_list.currentRow() == 0  # selection follows the step
+    # Moving up at the top is a no-op.
+    window.macro_move_up.click()
+    assert window.macro_steps() == steps
+    # Move it back down.
+    window.macro_move_down.click()
+    assert isinstance(window.macro_steps()[0], ClickStep)
+    assert window.macro_step_list.currentRow() == 1
+
+
+def test_macro_edit_delay_in_place(rig, qtbot):
+    mouse, clicker, window = rig
+    from steadyclick.core.macro import ClickStep, DelayStep
+
+    window.advanced_section.set_expanded(True)
+    _add_click_and_delay(window, delay_ms=250)
+    window.macro_step_list.setCurrentRow(1)
+    QApplication.instance().processEvents()
+    assert window.macro_edit_delay_spin.value() == 250
+    assert window.macro_apply_edit.isEnabled()
+    window.macro_edit_delay_spin.setValue(750)
+    window.macro_apply_edit.click()
+    steps = window.macro_steps()
+    assert isinstance(steps[0], ClickStep)
+    assert steps[1] == DelayStep(750)
+    assert mouse.count == 0  # editing never runs anything
+
+
+def test_macro_edit_click_button_in_place(rig, qtbot):
+    _, _, window = rig
+    from steadyclick.core.macro import ClickStep
+
+    window.advanced_section.set_expanded(True)
+    window.button_left.setChecked(True)
+    window.macro_add_click.click()
+    window.macro_step_list.setCurrentRow(0)
+    window.button_right.setChecked(True)
+    assert window.macro_apply_edit.isEnabled()
+    window.macro_apply_edit.click()
+    assert window.macro_steps()[0] == ClickStep(MouseButton.RIGHT)
+
+
+def test_macro_apply_edit_disabled_without_selection(rig, qtbot):
+    _, _, window = rig
+    window.advanced_section.set_expanded(True)
+    assert window.macro_apply_edit.isEnabled() is False
+    window.macro_apply_edit.click()  # harmless no-op
+    assert window.macro_steps() == ()
+
+
+def test_macro_profile_save_and_load(rig, qtbot, tmp_path):
+    mouse, clicker, window = rig
+    from steadyclick.core.profiles import MacroStore
+
+    window.advanced_section.set_expanded(True)
+    _add_click_and_delay(window, delay_ms=300)
+    window.macro_loops_spin.setValue(3)
+    window.macro_name_edit.setText("greeting")
+    window.macro_save_button.click()
+    assert "greeting" in window.macro_store.list_names()
+
+    # Fresh panel over the same store loads it back without running.
+    window.macro_clear.click()
+    window.macro_loops_spin.setValue(1)
+    index = window.macro_profile_combo.findText("greeting")
+    assert index >= 0
+    window.macro_profile_combo.setCurrentIndex(index)
+    window.macro_load_button.click()
+    assert len(window.macro_steps()) == 2
+    assert window.macro_loops_spin.value() == 3
+    assert window.macro_name_edit.text() == "greeting"
+    assert mouse.count == 0
+
+    # Persisted on disk via a brand-new store instance.
+    assert MacroStore(tmp_path / "macros.json").get("greeting").loops == 3
+
+
+def test_macro_profile_overwrite_and_delete(rig, qtbot):
+    _, _, window = rig
+    window.advanced_section.set_expanded(True)
+    window.macro_add_click.click()
+    window.macro_name_edit.setText("demo")
+    window.macro_save_button.click()
+    window.macro_loops_spin.setValue(7)
+    window.macro_save_button.click()  # overwrite same name
+    assert window.macro_store.list_names() == ["demo"]
+    assert window.macro_store.get("demo").loops == 7
+
+    window.macro_profile_combo.setCurrentText("demo")
+    window.macro_delete_button.click()
+    assert window.macro_store.list_names() == []
+    assert window.macro_profile_combo.findText("demo") < 0
+
+
+def test_macro_profile_empty_name_rejected(rig, qtbot):
+    _, _, window = rig
+    window.advanced_section.set_expanded(True)
+    window.macro_add_click.click()
+    window.macro_name_edit.setText("   ")
+    window.macro_save_button.click()
+    assert window.macro_store.list_names() == []
+    assert window.macro_status_label.text() != ""

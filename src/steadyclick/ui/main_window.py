@@ -14,10 +14,12 @@ from PySide6.QtGui import QCloseEvent
 from PySide6.QtWidgets import (
     QButtonGroup,
     QCheckBox,
+    QComboBox,
     QFrame,
     QGroupBox,
     QHBoxLayout,
     QLabel,
+    QLineEdit,
     QListWidget,
     QMainWindow,
     QMessageBox,
@@ -42,6 +44,7 @@ from steadyclick.core.macro import (
     MacroRunner,
 )
 from steadyclick.core.mouse import create_mouse
+from steadyclick.core.profiles import MacroStore
 from steadyclick.core.safety import (
     HARD_MAX_CLICKS,
     MAX_INTERVAL_MS,
@@ -70,11 +73,13 @@ class MainWindow(QMainWindow):
         config: AppConfig,
         clicker: Clicker,
         macro_runner: MacroRunner | None = None,
+        macro_store: MacroStore | None = None,
         parent=None,
     ) -> None:
         super().__init__(parent)
         self._clicker = clicker
         self.macro_runner = macro_runner or MacroRunner(create_mouse(), create_keyboard())
+        self.macro_store = macro_store or MacroStore()
         self._macro_steps: list = []
         self._base_config = config.sanitized()
         self.close_to_tray_enabled = self._base_config.close_to_tray
@@ -377,6 +382,33 @@ class MainWindow(QMainWindow):
         row.addStretch(1)
         layout.addLayout(row)
 
+        edit_row = QHBoxLayout()
+        self.macro_move_up = QPushButton("Move up", self, objectName="macroMoveUp")
+        self.macro_move_up.setMinimumHeight(32)
+        self.macro_move_up.clicked.connect(lambda: self._macro_move_step(-1))
+        self.macro_move_down = QPushButton("Move down", self, objectName="macroMoveDown")
+        self.macro_move_down.setMinimumHeight(32)
+        self.macro_move_down.clicked.connect(lambda: self._macro_move_step(1))
+        edit_label = QLabel("Selected step:", self)
+        self.macro_edit_delay_spin = QSpinBox(self, objectName="macroEditDelaySpin")
+        self.macro_edit_delay_spin.setRange(0, 60_000)
+        self.macro_edit_delay_spin.setSuffix(" ms")
+        self.macro_edit_delay_spin.setMinimumHeight(32)
+        self.macro_edit_delay_spin.setMinimumWidth(100)
+        self.macro_apply_edit = QPushButton("Apply edit", self, objectName="macroApplyEdit")
+        self.macro_apply_edit.setMinimumHeight(32)
+        self.macro_apply_edit.clicked.connect(self._macro_apply_edit)
+        edit_row.addWidget(self.macro_move_up)
+        edit_row.addWidget(self.macro_move_down)
+        edit_row.addWidget(edit_label)
+        edit_row.addWidget(self.macro_edit_delay_spin)
+        edit_row.addWidget(self.macro_apply_edit)
+        edit_row.addStretch(1)
+        layout.addLayout(edit_row)
+        self.macro_step_list.currentItemChanged.connect(
+            lambda *_a: self._macro_on_selection_changed()
+        )
+
         row2 = QHBoxLayout()
         self.macro_remove_step = QPushButton("Remove selected", self, objectName="macroRemoveStep")
         self.macro_remove_step.setMinimumHeight(32)
@@ -408,19 +440,136 @@ class MainWindow(QMainWindow):
         row3.addStretch(1)
         layout.addLayout(row3)
 
+        profile_row = QHBoxLayout()
+        self.macro_name_edit = QLineEdit(self, objectName="macroNameEdit")
+        self.macro_name_edit.setPlaceholderText("Profile name")
+        self.macro_name_edit.setMinimumHeight(32)
+        self.macro_save_button = QPushButton("Save profile", self, objectName="macroSaveButton")
+        self.macro_save_button.setMinimumHeight(32)
+        self.macro_save_button.clicked.connect(self._macro_save_profile)
+        self.macro_profile_combo = QComboBox(self, objectName="macroProfileCombo")
+        self.macro_profile_combo.setMinimumHeight(32)
+        self.macro_profile_combo.setMinimumWidth(130)
+        self.macro_load_button = QPushButton("Load", self, objectName="macroLoadButton")
+        self.macro_load_button.setMinimumHeight(32)
+        self.macro_load_button.clicked.connect(self._macro_load_profile)
+        self.macro_delete_button = QPushButton(
+            "Delete profile", self, objectName="macroDeleteButton"
+        )
+        self.macro_delete_button.setMinimumHeight(32)
+        self.macro_delete_button.clicked.connect(self._macro_delete_profile)
+        profile_row.addWidget(self.macro_name_edit)
+        profile_row.addWidget(self.macro_save_button)
+        profile_row.addWidget(self.macro_profile_combo)
+        profile_row.addWidget(self.macro_load_button)
+        profile_row.addWidget(self.macro_delete_button)
+        layout.addLayout(profile_row)
+
         self.macro_status_label = QLabel("", self, objectName="sectionHint")
         self.macro_status_label.setWordWrap(True)
         layout.addWidget(self.macro_status_label)
+        self._macro_refresh_profiles()
+        self._macro_on_selection_changed()
+        if self.macro_store.load_errors:
+            self.macro_status_label.setText(" ".join(self.macro_store.load_errors))
         return panel
 
     # -- macro panel actions ----------------------------------------------------------
     def macro_steps(self) -> tuple:
         return tuple(self._macro_steps)
 
-    def _macro_refresh_list(self) -> None:
+    def _macro_refresh_list(self, select_row: int | None = None) -> None:
         self.macro_step_list.clear()
         for step in self._macro_steps:
             self.macro_step_list.addItem(step.describe())
+        if select_row is not None and 0 <= select_row < len(self._macro_steps):
+            self.macro_step_list.setCurrentRow(select_row)
+        self._macro_on_selection_changed()
+
+    def _selected_step_index(self) -> int:
+        row = self.macro_step_list.currentRow()
+        return row if 0 <= row < len(self._macro_steps) else -1
+
+    def _macro_on_selection_changed(self) -> None:
+        if not hasattr(self, "macro_apply_edit"):
+            return
+        index = self._selected_step_index()
+        step = self._macro_steps[index] if index >= 0 else None
+        self.macro_apply_edit.setEnabled(isinstance(step, (ClickStep, DelayStep)))
+        self.macro_move_up.setEnabled(index > 0)
+        self.macro_move_down.setEnabled(0 <= index < len(self._macro_steps) - 1)
+        self.macro_remove_step.setEnabled(step is not None)
+        if isinstance(step, DelayStep):
+            self.macro_edit_delay_spin.setValue(step.ms)
+
+    def _macro_move_step(self, delta: int) -> None:
+        index = self._selected_step_index()
+        target = index + delta
+        if index < 0 or not (0 <= target < len(self._macro_steps)):
+            return
+        self._macro_steps[index], self._macro_steps[target] = (
+            self._macro_steps[target],
+            self._macro_steps[index],
+        )
+        self._macro_refresh_list(select_row=target)
+
+    def _macro_apply_edit(self) -> None:
+        index = self._selected_step_index()
+        if index < 0:
+            return
+        step = self._macro_steps[index]
+        if isinstance(step, DelayStep):
+            self._macro_steps[index] = replace(step, ms=self.macro_edit_delay_spin.value())
+        elif isinstance(step, ClickStep):
+            button = MouseButton.LEFT
+            checked = self._button_group.checkedButton()
+            if checked is not None:
+                button = MouseButton.from_value(checked.property("mouseButton"))
+            self._macro_steps[index] = replace(step, button=button)
+        self._macro_refresh_list(select_row=index)
+
+    def _macro_refresh_profiles(self, select_name: str | None = None) -> None:
+        self.macro_profile_combo.clear()
+        self.macro_profile_combo.addItems(self.macro_store.list_names())
+        if select_name:
+            index = self.macro_profile_combo.findText(select_name)
+            if index >= 0:
+                self.macro_profile_combo.setCurrentIndex(index)
+
+    def _macro_save_profile(self) -> None:
+        name = self.macro_name_edit.text().strip()
+        if not name:
+            self.macro_status_label.setText("Give the macro a name to save it as a profile.")
+            return
+        if not self._macro_steps:
+            self.macro_status_label.setText("Add at least one step before saving.")
+            return
+        macro = Macro(name, steps=tuple(self._macro_steps), loops=self.macro_loops_spin.value())
+        self.macro_store.save(macro)
+        self._macro_refresh_profiles(select_name=name)
+        self.macro_status_label.setText(f"Saved profile '{name}'.")
+
+    def _macro_load_profile(self) -> None:
+        name = self.macro_profile_combo.currentText()
+        macro = self.macro_store.get(name) if name else None
+        if macro is None:
+            self.macro_status_label.setText("No profile selected to load.")
+            return
+        self._macro_steps = list(macro.steps)
+        self.macro_loops_spin.setValue(macro.loops)
+        self.macro_name_edit.setText(macro.name)
+        self._macro_refresh_list()
+        self.macro_status_label.setText(
+            f"Loaded profile '{macro.name}'. Press Run macro to play it."
+        )
+
+    def _macro_delete_profile(self) -> None:
+        name = self.macro_profile_combo.currentText()
+        if name and self.macro_store.delete(name):
+            self._macro_refresh_profiles()
+            self.macro_status_label.setText(f"Deleted profile '{name}'.")
+        else:
+            self.macro_status_label.setText("No profile selected to delete.")
 
     def _macro_add_click_step(self) -> None:
         button = (
@@ -429,17 +578,18 @@ class MainWindow(QMainWindow):
             else MouseButton.LEFT
         )
         self._macro_steps.append(ClickStep(button))
-        self._macro_refresh_list()
+        self._macro_refresh_list(select_row=len(self._macro_steps) - 1)
 
     def _macro_add_delay_step(self) -> None:
         self._macro_steps.append(DelayStep(self.macro_delay_spin.value()))
-        self._macro_refresh_list()
+        self._macro_refresh_list(select_row=len(self._macro_steps) - 1)
 
     def _macro_remove_step(self) -> None:
         row = self.macro_step_list.currentRow()
         if 0 <= row < len(self._macro_steps):
             del self._macro_steps[row]
-            self._macro_refresh_list()
+            select = min(row, len(self._macro_steps) - 1) if self._macro_steps else None
+            self._macro_refresh_list(select_row=select)
 
     def _macro_clear_steps(self) -> None:
         self._macro_steps.clear()

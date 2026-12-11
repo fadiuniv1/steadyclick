@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.2.0
+
+- Macro step editing: move steps up/down, and edit the selected step in
+  place (delay milliseconds, or click button from the mouse-button radios).
+- Saved macro profiles: name and save a step list with its repeat count to
+  a local per-user `macros.json`, then load or delete it later. Profiles
+  are re-clamped on load, corrupt entries are skipped with a message, and
+  loading never runs anything.
+- Enhancement plan recorded in
+  `docs/superpowers/plans/2026-12-11-macro-profiles-step-editing-plan.md`.
+
 ## 1.1.0
 
 - Compact, responsive GUI: the window now opens at 600×660, shrinks to

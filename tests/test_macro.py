@@ -117,3 +117,52 @@ def test_clamping():
 def test_invalid_key_step_rejected():
     with pytest.raises(ValueError):
         KeyStep("BananaKey")
+
+
+def test_step_serialization_round_trip():
+    from steadyclick.core.macro import step_from_dict, step_to_dict
+
+    steps = [
+        ClickStep(MouseButton.RIGHT),
+        KeyStep("ctrl+shift+q"),
+        DelayStep(250),
+        MoveStep(320, 200),
+    ]
+    for step in steps:
+        assert step_from_dict(step_to_dict(step)) == step
+
+
+def test_macro_serialization_round_trip():
+    macro = Macro(
+        "greeting",
+        steps=(ClickStep(), DelayStep(10), KeyStep("enter")),
+        loops=4,
+    )
+    restored = Macro.from_dict(macro.to_dict())
+    assert restored == macro
+
+
+def test_macro_from_dict_clamps_numbers():
+    macro = Macro.from_dict(
+        {
+            "name": "x",
+            "loops": 99999,
+            "steps": [{"type": "delay", "ms": 999999}, {"type": "move", "x": -5, "y": 999999}],
+        }
+    )
+    assert macro.loops == 1000
+    assert macro.steps[0].ms == 60_000
+    assert (macro.steps[1].x, macro.steps[1].y) == (0, 100_000)
+
+
+def test_macro_from_dict_rejects_garbage():
+    from steadyclick.core.macro import step_from_dict
+
+    with pytest.raises(ValueError):
+        Macro.from_dict({"steps": [{"type": "explode"}]})
+    with pytest.raises(ValueError):
+        step_from_dict({"type": "key", "spec": "BananaKey"})
+    with pytest.raises(ValueError):
+        step_from_dict("not-a-dict")  # type: ignore[arg-type]
+    with pytest.raises(ValueError):
+        Macro.from_dict("nope")  # type: ignore[arg-type]

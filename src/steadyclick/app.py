@@ -19,6 +19,7 @@ from steadyclick.core.hotkeys import HotkeyManager
 from steadyclick.core.keyboard import create_keyboard
 from steadyclick.core.macro import MacroRunner
 from steadyclick.core.mouse import create_mouse
+from steadyclick.core.profiles import MacroStore
 from steadyclick.core.safety import STEP_MS
 from steadyclick.core.state import ClickerSnapshot
 from steadyclick.platform.windows import foreground_window, is_foreground
@@ -61,6 +62,7 @@ class SteadyClickApp(QObject):
         config_path: Path | None = None,
         mouse=None,
         keyboard=None,
+        macro_store=None,
         hotkey_factory=None,
         parent=None,
     ) -> None:
@@ -75,7 +77,11 @@ class SteadyClickApp(QObject):
         mouse_adapter = mouse or create_mouse()
         self.clicker = Clicker(mouse_adapter, on_snapshot=self.bridge.snapshot.emit)
         self.macro_runner = MacroRunner(mouse_adapter, keyboard or create_keyboard())
-        self.window = MainWindow(self.config, self.clicker, macro_runner=self.macro_runner)
+        if macro_store is None and config_path is not None:
+            macro_store = MacroStore(config_path.parent / "macros.json")
+        self.window = MainWindow(
+            self.config, self.clicker, macro_runner=self.macro_runner, macro_store=macro_store
+        )
         # Sync the core with saved settings so hotkey-only speed changes
         # start from the values the window shows.
         self.clicker.set_interval(self.config.interval_ms)
