@@ -1,0 +1,154 @@
+"""Settings: hotkeys, appearance, and window behaviour."""
+
+from __future__ import annotations
+
+from PySide6.QtWidgets import (
+    QCheckBox,
+    QComboBox,
+    QDialog,
+    QDialogButtonBox,
+    QFormLayout,
+    QHBoxLayout,
+    QLabel,
+    QPushButton,
+    QVBoxLayout,
+    QWidget,
+)
+
+from steadyclick.core.hotkeys import HotkeyBindings
+from steadyclick.ui.hotkey_editor import HotkeyLineEdit
+
+ACTIONS = (
+    ("toggle", "Start / stop clicking"),
+    ("panic", "Emergency stop"),
+    ("slower", "Slower (+10 ms)"),
+    ("faster", "Faster (−10 ms)"),
+    ("reset", "Reset speed"),
+    ("quit", "Quit SteadyClick"),
+)
+
+
+class SettingsDialog(QDialog):
+    def __init__(
+        self,
+        bindings: HotkeyBindings,
+        theme: str = "system",
+        close_to_tray: bool = False,
+        parent=None,
+    ) -> None:
+        super().__init__(parent)
+        self.setWindowTitle("SteadyClick settings")
+        self.setModal(True)
+        self.setMinimumWidth(520)
+
+        self._edits: dict[str, HotkeyLineEdit] = {}
+        self._record_buttons: dict[str, QPushButton] = {}
+
+        root = QVBoxLayout(self)
+        intro = QLabel(
+            "Choose a key combination for each action. SteadyClick checks for "
+            "duplicates before anything is applied.",
+            self,
+        )
+        intro.setWordWrap(True)
+        root.addWidget(intro)
+
+        form = QFormLayout()
+        for action, label in ACTIONS:
+            row = QWidget(self)
+            layout = QHBoxLayout(row)
+            layout.setContentsMargins(0, 0, 0, 0)
+            edit = HotkeyLineEdit(getattr(bindings, action), self)
+            edit.setMinimumWidth(200)
+            capture = QPushButton("Capture", self)
+            capture.setCheckable(True)
+            capture.clicked.connect(lambda _checked=False, e=edit: e.start_recording())
+            edit.recording_changed.connect(lambda recording, b=capture: b.setChecked(recording))
+            edit.captured.connect(lambda _spec: self._validate())
+            layout.addWidget(edit, 1)
+            layout.addWidget(capture)
+            form.addRow(label, row)
+            self._edits[action] = edit
+            self._record_buttons[action] = capture
+        root.addLayout(form)
+
+        self.validation_label = QLabel("", self)
+        self.validation_label.setWordWrap(True)
+        root.addWidget(self.validation_label)
+
+        self.theme_combo = QComboBox(objectName="themeCombo", parent=self)
+        for label, value in (("Follow system", "system"), ("Light", "light"), ("Dark", "dark")):
+            self.theme_combo.addItem(label, value)
+        index = self.theme_combo.findData(theme)
+        if index >= 0:
+            self.theme_combo.setCurrentIndex(index)
+        form2 = QFormLayout()
+        form2.addRow("Appearance", self.theme_combo)
+        root.addLayout(form2)
+
+        self.close_to_tray_check = QCheckBox(
+            "Keep running in the tray when the window is closed",
+            objectName="closeToTrayCheck",
+            parent=self,
+        )
+        self.close_to_tray_check.setChecked(close_to_tray)
+        root.addWidget(self.close_to_tray_check)
+
+        reset_button = QPushButton("Reset hotkeys and settings to defaults", self)
+        reset_button.clicked.connect(self._reset_defaults)
+        root.addWidget(reset_button)
+
+        buttons = QDialogButtonBox(
+            QDialogButtonBox.StandardButton.Cancel | QDialogButtonBox.StandardButton.Ok, parent=self
+        )
+        buttons.accepted.connect(self._try_accept)
+        buttons.rejected.connect(self.reject)
+        self._ok_button = buttons.button(QDialogButtonBox.StandardButton.Ok)
+        root.addWidget(buttons)
+
+        self._validate()
+
+    # -- public accessors -------------------------------------------------------------
+    def bindings(self) -> HotkeyBindings:
+        return HotkeyBindings(**{action: edit.value() for action, edit in self._edits.items()})
+
+    def theme(self) -> str:
+        return str(self.theme_combo.currentData())
+
+    def close_to_tray(self) -> bool:
+        return self.close_to_tray_check.isChecked()
+
+    # -- internals ----------------------------------------------------------------------
+    def _reset_defaults(self) -> None:
+        defaults = HotkeyBindings()
+        for action, edit in self._edits.items():
+            edit.set_value(getattr(defaults, action))
+        self.theme_combo.setCurrentIndex(0)
+        self.close_to_tray_check.setChecked(False)
+        self._validate()
+
+    def _validate(self) -> None:
+        values = {action: edit.value() for action, edit in self._edits.items()}
+        seen: dict[str, str] = {}
+        problem = ""
+        for action, label in ACTIONS:
+            spec = values[action]
+            if not spec:
+                problem = f"“{label}” has no hotkey assigned. Capture one or reset to defaults."
+                break
+            if spec in seen:
+                problem = f"{spec} is used for both “{seen[spec]}” and “{label}”."
+                break
+            seen[spec] = label
+        self.validation_label.setText(problem)
+        self.validation_label.setVisible(bool(problem))
+        self._ok_button.setEnabled(not problem)
+
+    def _try_accept(self) -> None:
+        try:
+            self.bindings().validate()
+        except ValueError as exc:
+            self.validation_label.setText(str(exc))
+            self.validation_label.show()
+            return
+        self.accept()

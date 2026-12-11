@@ -1,0 +1,71 @@
+import pytest
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QKeyEvent
+
+from steadyclick.core.hotkeys import HotkeyBindings
+from steadyclick.ui.hotkey_editor import HotkeyLineEdit, spec_from_key_event
+from steadyclick.ui.settings_dialog import SettingsDialog
+
+
+@pytest.fixture
+def dialog(qtbot):
+    d = SettingsDialog(HotkeyBindings(), theme="dark", close_to_tray=True)
+    qtbot.addWidget(d)
+    d.show()
+    return d
+
+
+def test_dialog_loads_current_values(dialog):
+    assert dialog.bindings() == HotkeyBindings()
+    assert dialog.theme() == "dark"
+    assert dialog.close_to_tray() is True
+    assert dialog._ok_button.isEnabled()
+
+
+def test_duplicate_hotkey_blocks_apply(dialog):
+    dialog._edits["panic"].set_value("F6")
+    dialog._validate()
+    assert not dialog._ok_button.isEnabled()
+    assert "F6" in dialog.validation_label.text()
+
+
+def test_reset_defaults(dialog):
+    dialog._edits["toggle"].set_value("F2")
+    dialog._reset_defaults()
+    assert dialog.bindings() == HotkeyBindings()
+    assert dialog.theme() == "system"
+    assert dialog.close_to_tray() is False
+
+
+def test_spec_from_function_key_event():
+    event = QKeyEvent(QKeyEvent.Type.KeyPress, Qt.Key.Key_F6, Qt.NoModifier)
+    assert spec_from_key_event(event) == "F6"
+
+
+def test_spec_from_ctrl_shift_letter():
+    event = QKeyEvent(
+        QKeyEvent.Type.KeyPress,
+        Qt.Key.Key_Q,
+        Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.ShiftModifier,
+        text="Q",
+    )
+    assert spec_from_key_event(event) == "Ctrl+Shift+Q"
+
+
+def test_spec_ignores_bare_modifier():
+    event = QKeyEvent(
+        QKeyEvent.Type.KeyPress, Qt.Key.Key_Control, Qt.KeyboardModifier.ControlModifier
+    )
+    assert spec_from_key_event(event) is None
+
+
+def test_recorder_captures_key_press(qtbot):
+    edit = HotkeyLineEdit("F6")
+    qtbot.addWidget(edit)
+    edit.show()
+    edit.start_recording()
+    assert edit.recording
+    event = QKeyEvent(QKeyEvent.Type.KeyPress, Qt.Key.Key_F9, Qt.NoModifier)
+    edit.keyPressEvent(event)
+    assert edit.value() == "F9"
+    assert not edit.recording

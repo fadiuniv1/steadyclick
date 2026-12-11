@@ -1,0 +1,128 @@
+"""Entry point: GUI by default, a small CLI mode sharing the same core."""
+
+from __future__ import annotations
+
+import argparse
+import signal
+import sys
+import time
+
+from steadyclick import __version__
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="steadyclick", description="SteadyClick — a safe desktop autoclicker."
+    )
+    parser.add_argument("--version", action="version", version=f"SteadyClick {__version__}")
+    parser.add_argument(
+        "--cli", action="store_true", help="Run in the terminal instead of opening the window."
+    )
+    parser.add_argument(
+        "--interval",
+        type=int,
+        default=100,
+        help="Click interval in milliseconds (50–5000, default 100).",
+    )
+    parser.add_argument(
+        "--button",
+        choices=("left", "right", "middle"),
+        default="left",
+        help="Mouse button to click (default: left).",
+    )
+    parser.add_argument(
+        "--max-clicks",
+        type=int,
+        default=1000,
+        help="Stop after this many clicks (default: 1000, 0 = no limit).",
+    )
+    parser.add_argument(
+        "--duration",
+        type=float,
+        default=60.0,
+        help="Stop after this many seconds (default: 60, 0 = no limit).",
+    )
+    parser.add_argument(
+        "--no-hotkeys", action="store_true", help="CLI mode only: do not register global hotkeys."
+    )
+    return parser
+
+
+def run_cli(args: argparse.Namespace) -> int:
+    from steadyclick.core.clicker import Clicker, ClickerConfig
+    from steadyclick.core.mouse import create_mouse
+    from steadyclick.core.state import MouseButton
+
+    config = ClickerConfig(
+        interval_ms=args.interval,
+        button=MouseButton.from_value(args.button),
+        max_clicks=args.max_clicks or None,
+        max_duration_ms=int(args.duration * 1000) if args.duration else None,
+    ).sanitized()
+
+    clicker = Clicker(create_mouse())
+    hotkeys = None
+    if not args.no_hotkeys:
+        from steadyclick.core.hotkeys import HotkeyBindings, HotkeyManager
+
+        hotkeys = HotkeyManager(
+            HotkeyBindings(),
+            {
+                "toggle": lambda: clicker.toggle(config),
+                "panic": clicker.panic_stop,
+                "slower": lambda: clicker.adjust_interval(10),
+                "faster": lambda: clicker.adjust_interval(-10),
+                "reset": clicker.reset_interval,
+                "quit": clicker.panic_stop,
+            },
+        )
+        errors = hotkeys.register()
+        if errors:
+            print("Warning: " + " ".join(errors), file=sys.stderr)
+
+    def _signal_handler(_signum, _frame):
+        clicker.panic_stop()
+
+    signal.signal(signal.SIGINT, _signal_handler)
+    if hasattr(signal, "SIGTERM"):
+        signal.signal(signal.SIGTERM, _signal_handler)
+
+    print(
+        f"SteadyClick CLI: clicking every {config.interval_ms} ms "
+        f"({config.button.value}). Press F6 to start/stop, F12 to stop now, "
+        "Ctrl+C to exit.",
+        flush=True,
+    )
+    clicker.start(config)
+    try:
+        while clicker.snapshot().is_running or clicker.snapshot().state.value == "error":
+            time.sleep(0.1)
+            if clicker.snapshot().state.value == "stopped" and clicker.snapshot().clicks_this_run:
+                break
+            if clicker.snapshot().state.value == "error":
+                break
+    except KeyboardInterrupt:
+        clicker.panic_stop()
+    finally:
+        snap = clicker.snapshot()
+        print(
+            f"Stopped after {snap.clicks_this_run} clicks ({snap.last_stop_reason.value}).",
+            flush=True,
+        )
+        if hotkeys is not None:
+            hotkeys.unregister_all()
+        clicker.shutdown()
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    if args.cli:
+        return run_cli(args)
+    from steadyclick.app import run_app
+
+    return run_app(sys.argv[:1] if argv is None else [sys.argv[0], *argv])
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

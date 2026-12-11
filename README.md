@@ -1,0 +1,146 @@
+# SteadyClick
+
+A small, safe desktop **autoclicker** for Windows, macOS, and Linux (X11).
+SteadyClick clicks at your current mouse position on a steady interval,
+stops the instant you say so, and never starts by itself.
+
+- **Emergency stop everywhere:** the `Stop now` button, the `F12` hotkey,
+  and the tray menu all stop clicking and release any pressed button.
+- **Global hotkeys:** start/stop, emergency stop, speed up/down, reset, quit.
+- **Hard safety limits:** 50 ms–5000 ms intervals, optional click/time limits,
+  optional target-window guard. These limits cannot be bypassed through the
+  GUI, hotkeys, CLI, or a hand-edited settings file.
+- **Polished GUI:** clear status, speed slider with clicks/sec readout,
+  presets, tray icon, light/dark/system themes, keyboard-accessible controls.
+- **Private by design:** no account, no telemetry, no network. Settings live
+  in your per-user config folder; a corrupt settings file recovers to safe
+  defaults instead of crashing.
+- **Tested core:** the click scheduler is covered by unit tests with a fake
+  mouse (no real clicks in tests).
+
+## Use it responsibly
+
+Only use SteadyClick in apps and services where automation is allowed, and
+check those apps' rules first (many games and online services prohibit
+autoclickers). Test in a scratch window (e.g. a blank text field) before
+pointing it at anything important. You are responsible for what gets
+clicked. SteadyClick does not hide itself, bypass anti-cheat or security
+features, or automate other people's computers.
+
+## Quick start
+
+Requires Python 3.11+.
+
+```powershell
+# from this folder
+pip install -e .            # or: uv sync
+steadyclick                 # launches the GUI, stopped
+```
+
+Then:
+
+1. Move your mouse where you want the clicks to land.
+2. Press **Start clicking** or the `F6` hotkey (works while another app
+   is focused).
+3. Press `F12` or **Stop now** to stop immediately.
+
+### Hotkeys (default, remappable in Settings)
+
+| Hotkey           | Action                        |
+|------------------|-------------------------------|
+| `F6`             | Start / stop clicking         |
+| `F12`            | Emergency stop                |
+| `F7`             | Slower (+10 ms)               |
+| `F8`             | Faster (−10 ms)               |
+| `F9`             | Reset speed (100 ms)          |
+| `Ctrl+Shift+Q`   | Quit SteadyClick              |
+
+If a hotkey is already used by another app, SteadyClick tells you and
+stays stopped — open **Settings → Capture** to pick a different key. The
+emergency-stop button in the window and tray always works.
+
+### Options
+
+- **Interval:** 50–5000 ms (slider, spin box, +/− buttons, presets, hotkeys).
+- **Button:** left, right, or middle.
+- **Safety limits:** stop after N seconds and/or N clicks (on by default:
+  60 s / 1,000 clicks).
+- **Stop when the target window loses focus:** start clicking from the
+  target app with the hotkey; clicking stops when that window is no longer
+  in front. Best started with `F6` while the target app is focused.
+- **Jitter:** randomly vary each interval by up to ±N ms (default 0).
+- **Tray:** optionally keep running in the tray when the window closes.
+
+## Command line
+
+The same core engine, without the window:
+
+```powershell
+steadyclick --cli --interval 100 --max-clicks 1000 --duration 60
+steadyclick --cli --button right --interval 250 --no-hotkeys
+steadyclick --version
+```
+
+`--duration 0` / `--max-clicks 0` removes that limit in CLI mode. Press
+`F6` to start/stop, `F12` to stop now, `Ctrl+C` to exit.
+
+## Settings file
+
+Per-user config (TOML), written atomically:
+
+- Windows: `%APPDATA%\SteadyClick\config.toml`
+- macOS: `~/Library/Application Support/SteadyClick/config.toml`
+- Linux: `~/.config/SteadyClick/config.toml`
+
+A limit of `0` in the file means "no limit". Invalid values are clamped
+to safe ranges; an unreadable file is backed up as `.toml.bak` and safe
+defaults are loaded.
+
+## Development
+
+```powershell
+pip install pytest pytest-qt ruff
+python -m pytest            # full suite (uses a fake mouse; no real clicks)
+python -m ruff check .
+python -m ruff format --check .
+```
+
+With `uv`: `uv sync`, then `uv run pytest`, `uv run steadyclick`.
+
+### Project layout
+
+```text
+src/steadyclick/
+  core/       config, safety limits, click scheduler, hotkeys, mouse adapters
+  platform/   OS helpers (Windows foreground window)
+  ui/         main window, settings dialog, hotkey recorder, tray, theme
+  app.py      wiring: single instance, theme, persistence, safe shutdown
+  main.py     GUI entry point + --cli mode
+tests/        core, config, hotkey, GUI, and end-to-end tests (fake mouse)
+```
+
+## Packaging (Windows .exe)
+
+```powershell
+pip install pyinstaller
+pyinstaller steadyclick.spec
+```
+
+This produces `dist\SteadyClick\SteadyClick.exe`. For a per-user installer,
+wrap that folder with [Inno Setup](https://jrsoftware.org/isinfo.php)
+(point it at `dist\SteadyClick`). Sign the executable/installer for a
+smooth first-run experience on other machines; unsigned builds trigger
+Windows SmartScreen warnings. See `CHANGELOG.md` before releasing.
+
+Platform notes:
+
+- **Windows:** clicking elevated (admin) windows requires SteadyClick to
+  run at the same integrity level. It never tries to bypass this.
+- **macOS:** grant Accessibility/input permissions when prompted.
+- **Linux:** global hotkeys and synthetic clicks generally work on X11;
+  Wayland restricts both by design.
+
+## License
+
+MIT — see `LICENSE`. PySide6 (LGPL) and pynput (MIT) are used as
+libraries; review their licenses before closed-source redistribution.
