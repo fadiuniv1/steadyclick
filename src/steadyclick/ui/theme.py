@@ -6,6 +6,57 @@ emergency stop. No decorative motion, no colour-only status meaning.
 
 from __future__ import annotations
 
+import re
+import sys
+from pathlib import Path
+
+
+def bundled_font_files() -> list[Path]:
+    """Locate bundled Atkinson Hyperlegible TTFs (dev, installed, frozen)."""
+    candidates: list[Path] = []
+    package_dir = Path(__file__).resolve().parent.parent
+    candidates.append(package_dir / "assets" / "fonts")
+    meipass = getattr(sys, "_MEIPASS", None)
+    if meipass:
+        candidates.append(Path(meipass) / "steadyclick" / "assets" / "fonts")
+        candidates.append(Path(meipass) / "assets" / "fonts")
+    candidates.append(Path(__file__).resolve().parents[2] / "assets" / "fonts")
+    for directory in candidates:
+        if directory.is_dir():
+            files = sorted(directory.glob("*.ttf"))
+            if files:
+                return files
+    return []
+
+
+_fonts_registered_count: int | None = None
+
+
+def register_bundled_fonts() -> int:
+    """Register bundled fonts with Qt; returns how many loaded (0 = fallback).
+
+    Safe to call without a running QGuiApplication (returns 0) and safe to
+    call repeatedly (result is cached after the first successful load).
+    """
+    global _fonts_registered_count
+    if _fonts_registered_count is not None:
+        return _fonts_registered_count
+    from PySide6.QtGui import QFontDatabase, QGuiApplication
+
+    if QGuiApplication.instance() is None:
+        return 0
+    files = bundled_font_files()
+    if not files:
+        _fonts_registered_count = 0
+        return 0
+    loaded = 0
+    for font_file in files:
+        if QFontDatabase.addApplicationFont(str(font_file)) >= 0:
+            loaded += 1
+    _fonts_registered_count = loaded
+    return loaded
+
+
 LIGHT = {
     "ink": "#17211F",
     "canvas": "#EEF1F0",
@@ -37,9 +88,30 @@ DARK = {
 }
 
 
-def build_stylesheet(dark: bool) -> str:
-    c = DARK if dark else LIGHT
-    return f"""
+def build_stylesheet(
+    dark: bool,
+    scale: float = 1.0,
+    density: str = "comfortable",
+    contrast: bool = False,
+    font_family: str = "atkinson",
+) -> str:
+    c = dict(DARK if dark else LIGHT)
+    if contrast:
+        c.update(
+            {
+                "ink": "#FFFFFF" if dark else "#000000",
+                "canvas": "#000000" if dark else "#FFFFFF",
+                "paper": "#111111" if dark else "#FFFFFF",
+                "muted": "#CBD5E1" if dark else "#1F2937",
+                "line": "#94A3B8",
+                "field": "#1E293B" if dark else "#F1F5F9",
+                "signal": "#5EEAD4" if dark else "#065F46",
+                "signal_dark": "#5EEAD4" if dark else "#064E3B",
+                "danger": "#FCA5A5" if dark else "#991B1B",
+                "danger_dark": "#FCA5A5" if dark else "#7F1D1D",
+            }
+        )
+    css = f"""
 * {{
     font-family: "Atkinson Hyperlegible", "Segoe UI", "Noto Sans", sans-serif;
     font-size: 14px;
@@ -50,6 +122,16 @@ QMainWindow, QDialog {{
 }}
 QWidget#central {{
     background: {c["canvas"]};
+}}
+QScrollArea#scrollArea {{
+    background: {c["canvas"]};
+    border: none;
+}}
+QScrollArea#scrollArea > QWidget > QWidget {{
+    background: {c["canvas"]};
+}}
+QWidget#centralContent {{
+    background: transparent;
 }}
 QLabel#titleLabel {{
     font-size: 22px;
@@ -213,3 +295,15 @@ QMenu {{
 QMenu::item {{ padding: 6px 22px; border-radius: 4px; }}
 QMenu::item:selected {{ background: {c["running_bg"]}; }}
 """
+    if font_family != "atkinson":
+        css = css.replace('"Atkinson Hyperlegible", ', "")
+    if scale != 1.0:
+        css = re.sub(
+            r"font-size: (\d+)px",
+            lambda m: f"font-size: {max(1, round(int(m.group(1)) * scale))}px",
+            css,
+        )
+    if density == "compact":
+        css = css.replace("padding: 7px 14px", "padding: 4px 10px")
+        css = css.replace("padding: 5px 8px", "padding: 3px 6px")
+    return css

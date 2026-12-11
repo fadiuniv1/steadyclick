@@ -38,6 +38,33 @@ def clamp_jitter(value: object) -> int:
     return max(0, min(HARD_MAX_JITTER_MS, int(value)))
 
 
+def pattern_interval_ms(
+    base_ms: int,
+    end_ms: int | None,
+    pattern: str,
+    clicks_done: int,
+) -> int:
+    """Effective interval for the next click under a pattern.
+
+    steady: always base. ramp_up/ramp_down: linear base->end over the
+    first 100 clicks, then hold end. pulse: 10 clicks at base, 5 clicks
+    at 5x base, repeating. Unknown patterns fall back to steady. The
+    result is always clamped to [MIN_INTERVAL_MS, MAX_INTERVAL_MS].
+    """
+    base = clamp_interval(base_ms)
+    clicks = max(0, int(clicks_done))
+    if pattern == "pulse":
+        phase = clicks % 15
+        return base if phase < 10 else clamp_interval(base * 5)
+    if pattern in ("ramp_up", "ramp_down"):
+        end = clamp_interval(end_ms) if end_ms is not None else base
+        if clicks >= 100:
+            return end
+        value = base + (end - base) * (clicks / 100.0)
+        return clamp_interval(int(round(value)))
+    return base
+
+
 def clicks_per_second(interval_ms: int) -> float:
     interval_ms = clamp_interval(interval_ms)
     return 1000.0 / interval_ms

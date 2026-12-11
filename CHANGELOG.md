@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.6.0
+
+- **Smaller, autoclick-first window:** opens at 560×600 (minimum
+  480×420) with a sticky header and sticky Start / Stop now bar that stay
+  visible while scrolling. Macros live in their own collapsible section;
+  full editing stays in the Macro Builder popup.
+- **Readable typography:** Atkinson Hyperlegible is now bundled (OFL),
+  with text-size (85–150%), density (Comfortable/Compact), font choice,
+  and a high-contrast theme in Settings → Appearance.
+- **Click modes & patterns:** Toggle, Burst N, and Timed modes, plus
+  Steady / Ramp-up / Ramp-down / Pulse interval patterns (CLI:
+  `--mode`, `--pattern`, `--pattern-end`). All hard caps unchanged.
+- Plan: `docs/superpowers/plans/2026-12-11-fonts-gui-clicks-macros-enhancement-plan.md`
+  (Release 1.6.0 portion; macro organization follows in 1.7.0).
+
 ## 1.5.0
 
 - **Macro Builder popup:** the cramped inline macro rows are replaced by

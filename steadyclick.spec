@@ -5,7 +5,11 @@ a = Analysis(
     ["src/steadyclick/main.py"],
     pathex=["src"],
     binaries=[],
-    datas=[("src/steadyclick/ui/theme.py", "steadyclick/ui")],
+    datas=[
+        ("src/steadyclick/ui/theme.py", "steadyclick/ui"),
+        ("src/steadyclick/assets/fonts/*.ttf", "steadyclick/assets/fonts"),
+        ("src/steadyclick/assets/fonts/OFL.txt", "steadyclick/assets/fonts"),
+    ],
     hiddenimports=["steadyclick.ui.main_window", "steadyclick.ui.settings_dialog"],
     hookspath=[],
     hooksconfig={},

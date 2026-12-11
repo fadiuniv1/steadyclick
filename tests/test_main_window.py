@@ -175,6 +175,43 @@ def test_window_is_compact(rig, qtbot):
     assert window.width() <= 640
 
 
+def test_sticky_actions_live_outside_scroll_area(rig, qtbot):
+    _, _, window = rig
+    # Start / Stop now stay visible even when the content is scrolled deep.
+    assert not window.scroll_area.isAncestorOf(window.start_stop_button)
+    assert not window.scroll_area.isAncestorOf(window.panic_button)
+    window.resize(480, 420)
+    QApplication.instance().processEvents()
+    assert window.start_stop_button.isVisible() is True
+    assert window.panic_button.isVisible() is True
+
+
+def test_click_mode_and_pattern_controls(rig, qtbot):
+    _, _, window = rig
+    assert window.click_mode_combo.currentData() == "toggle"
+    window.click_mode_combo.setCurrentIndex(window.click_mode_combo.findData("burst"))
+    assert window.clicks_check.isChecked() is True
+    assert window.config_from_widgets().mode == "burst"
+    window.click_mode_combo.setCurrentIndex(window.click_mode_combo.findData("timed"))
+    assert window.duration_check.isChecked() is True
+    assert window.config_from_widgets().mode == "timed"
+
+    window.pattern_combo.setCurrentIndex(window.pattern_combo.findData("ramp_up"))
+    assert window.pattern_end_spin.isEnabled() is True
+    window.pattern_end_spin.setValue(50)
+    cfg = window.config_from_widgets()
+    assert cfg.pattern == "ramp_up"
+    assert cfg.pattern_end_ms == 50
+
+
+def test_macros_section_collapsed_by_default(rig, qtbot):
+    _, _, window = rig
+    QApplication.instance().processEvents()
+    assert window.macros_section.is_expanded() is False
+    assert window.macro_step_list.isVisible() is False
+    assert window.macro_edit_button.isVisible() is False
+
+
 def test_advanced_collapsed_by_default(rig, qtbot):
     _, _, window = rig
     QApplication.instance().processEvents()

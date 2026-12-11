@@ -18,9 +18,17 @@ from steadyclick.core.safety import (
     clamp_jitter,
     clamp_optional_limit,
 )
-from steadyclick.core.state import MouseButton
+from steadyclick.core.state import ClickMode, ClickPattern, MouseButton
 
-THEMES = ("system", "light", "dark")
+THEMES = ("system", "light", "dark", "contrast")
+DENSITIES = ("comfortable", "compact")
+FONT_FAMILIES = ("atkinson", "system")
+
+
+def _clamp_text_scale(value: object) -> int:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return 100
+    return max(85, min(150, int(value)))
 
 
 def default_config_path() -> Path:
@@ -43,12 +51,32 @@ class AppConfig:
     jitter_ms: int = 0
     theme: str = "system"
     close_to_tray: bool = False
+    text_scale_percent: int = 100
+    density: str = "comfortable"
+    font_family: str = "atkinson"
+    mode: str = "toggle"
+    pattern: str = "steady"
+    pattern_end_ms: int | None = None
     hotkeys: HotkeyBindings = field(default_factory=HotkeyBindings)
 
     def sanitized(self) -> AppConfig:
         theme = str(self.theme).lower()
         if theme not in THEMES:
             theme = "system"
+        density = str(self.density).lower()
+        if density not in DENSITIES:
+            density = "comfortable"
+        font_family = str(self.font_family).lower()
+        if font_family not in FONT_FAMILIES:
+            font_family = "atkinson"
+        try:
+            mode = ClickMode(str(self.mode)).value
+        except ValueError:
+            mode = ClickMode.TOGGLE.value
+        try:
+            pattern = ClickPattern(str(self.pattern)).value
+        except ValueError:
+            pattern = ClickPattern.STEADY.value
         cfg = replace(
             self,
             interval_ms=clamp_interval(self.interval_ms),
@@ -59,6 +87,14 @@ class AppConfig:
             ),
             jitter_ms=clamp_jitter(self.jitter_ms),
             theme=theme,
+            text_scale_percent=_clamp_text_scale(self.text_scale_percent),
+            density=density,
+            font_family=font_family,
+            mode=mode,
+            pattern=pattern,
+            pattern_end_ms=(
+                clamp_interval(self.pattern_end_ms) if self.pattern_end_ms is not None else None
+            ),
             stop_when_unfocused=bool(self.stop_when_unfocused),
             close_to_tray=bool(self.close_to_tray),
         )
@@ -80,6 +116,12 @@ class AppConfig:
             "jitter_ms": c.jitter_ms,
             "theme": c.theme,
             "close_to_tray": c.close_to_tray,
+            "text_scale_percent": c.text_scale_percent,
+            "density": c.density,
+            "font_family": c.font_family,
+            "mode": c.mode,
+            "pattern": c.pattern,
+            "pattern_end_ms": c.pattern_end_ms if c.pattern_end_ms is not None else 0,
             "hotkeys": {
                 "toggle": c.hotkeys.toggle,
                 "panic": c.hotkeys.panic,
@@ -118,6 +160,14 @@ class AppConfig:
             jitter_ms=clamp_jitter(data.get("jitter_ms", base.jitter_ms)),
             theme=str(data.get("theme", base.theme)),
             close_to_tray=bool(data.get("close_to_tray", base.close_to_tray)),
+            text_scale_percent=_clamp_text_scale(data.get("text_scale_percent", 100)),
+            density=str(data.get("density", base.density)),
+            font_family=str(data.get("font_family", base.font_family)),
+            mode=str(data.get("mode", base.mode)),
+            pattern=str(data.get("pattern", base.pattern)),
+            pattern_end_ms=(
+                clamp_interval(data["pattern_end_ms"]) if data.get("pattern_end_ms") else None
+            ),
             hotkeys=hotkeys,
         ).sanitized()
 

@@ -185,6 +185,47 @@ def test_set_button_while_running(clicker, mouse):
     assert mouse.clicks[-1] is MouseButton.MIDDLE
 
 
+def test_pattern_interval_table():
+    from steadyclick.core.safety import pattern_interval_ms
+
+    assert pattern_interval_ms(300, 50, "steady", 0) == 300
+    assert pattern_interval_ms(300, 50, "steady", 999) == 300
+    # Ramp up: 300 -> 50 linear over the first 100 clicks, then holds.
+    assert pattern_interval_ms(300, 50, "ramp_up", 0) == 300
+    assert pattern_interval_ms(300, 50, "ramp_up", 50) == 175
+    assert pattern_interval_ms(300, 50, "ramp_up", 100) == 50
+    assert pattern_interval_ms(300, 50, "ramp_up", 500) == 50
+    # Ramp down is the mirror image.
+    assert pattern_interval_ms(50, 300, "ramp_down", 0) == 50
+    assert pattern_interval_ms(50, 300, "ramp_down", 100) == 300
+    # Pulse: 10 clicks at base, 5 clicks at 5x pause, repeating.
+    assert pattern_interval_ms(100, None, "pulse", 0) == 100
+    assert pattern_interval_ms(100, None, "pulse", 9) == 100
+    assert pattern_interval_ms(100, None, "pulse", 10) == 500
+    assert pattern_interval_ms(100, None, "pulse", 14) == 500
+    assert pattern_interval_ms(100, None, "pulse", 15) == 100
+    # Unknown pattern falls back to steady; results always clamped.
+    assert pattern_interval_ms(100, 50, "wat", 3) == 100
+    assert pattern_interval_ms(99999, 1, "ramp_up", 0) == 5000
+
+
+def test_clicker_config_modes_and_patterns_sanitized():
+    burst = cfg(mode="burst").sanitized()
+    assert burst.max_clicks == 10  # default burst count
+    timed = cfg(mode="timed").sanitized()
+    assert timed.max_duration_ms == 10_000
+    assert cfg(mode="nonsense").sanitized().mode == "toggle"
+    assert cfg(pattern="nonsense").sanitized().pattern == "steady"
+    ramp = cfg(pattern="ramp_up", pattern_end_ms=99999).sanitized()
+    assert ramp.pattern_end_ms == 5000
+
+
+def test_burst_mode_stops_after_count(clicker, mouse):
+    clicker.start(cfg(mode="burst", max_clicks=4))
+    assert wait_until(lambda: clicker.snapshot().state is ClickerState.STOPPED)
+    assert mouse.count == 4
+
+
 def test_no_catchup_burst_after_lag():
     # interval 50ms; run ~0.3s => at most ~7 clicks, not a burst of dozens
     mouse = FakeMouse()

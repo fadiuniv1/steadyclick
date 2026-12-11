@@ -26,7 +26,7 @@ from steadyclick.core.state import ClickerSnapshot
 from steadyclick.platform.windows import foreground_window, is_foreground
 from steadyclick.ui.main_window import MainWindow
 from steadyclick.ui.settings_dialog import SettingsDialog
-from steadyclick.ui.theme import build_stylesheet
+from steadyclick.ui.theme import build_stylesheet, register_bundled_fonts
 from steadyclick.ui.tray import TrayIcon, make_app_icon
 
 log = logging.getLogger("steadyclick")
@@ -42,7 +42,7 @@ class SnapshotBridge(QObject):
 def _is_dark(theme: str) -> bool:
     if theme == "dark":
         return True
-    if theme == "light":
+    if theme in ("light", "contrast"):
         return False
     try:
         scheme = QGuiApplication.styleHints().colorScheme()  # Qt >= 6.5
@@ -51,8 +51,24 @@ def _is_dark(theme: str) -> bool:
         return False
 
 
-def apply_theme(app: QApplication, theme: str) -> None:
-    app.setStyleSheet(build_stylesheet(_is_dark(theme)))
+def apply_theme(
+    app: QApplication,
+    theme: str,
+    *,
+    text_scale_percent: int = 100,
+    density: str = "comfortable",
+    font_family: str = "atkinson",
+) -> None:
+    contrast = theme == "contrast"
+    app.setStyleSheet(
+        build_stylesheet(
+            _is_dark(theme),
+            scale=text_scale_percent / 100.0,
+            density=density,
+            contrast=contrast,
+            font_family=font_family,
+        )
+    )
 
 
 class SteadyClickApp(QObject):
@@ -175,6 +191,9 @@ class SteadyClickApp(QObject):
             max_duration_ms=cfg.max_duration_ms,
             jitter_ms=cfg.jitter_ms,
             stop_when_unfocused=cfg.stop_when_unfocused,
+            mode=cfg.mode,
+            pattern=cfg.pattern,
+            pattern_end_ms=cfg.pattern_end_ms,
         )
         checker = None
         if cfg.stop_when_unfocused:
@@ -212,6 +231,9 @@ class SteadyClickApp(QObject):
                 hotkeys=self.config.hotkeys,
                 theme=self.config.theme,
                 close_to_tray=self.config.close_to_tray,
+                text_scale_percent=self.config.text_scale_percent,
+                density=self.config.density,
+                font_family=self.config.font_family,
             )
             save_config(cfg, self.config_path)
             self.config = cfg.sanitized()
@@ -228,7 +250,13 @@ class SteadyClickApp(QObject):
 
     def open_settings(self) -> None:
         dialog = SettingsDialog(
-            self.config.hotkeys, self.config.theme, self.config.close_to_tray, parent=self.window
+            self.config.hotkeys,
+            self.config.theme,
+            self.config.close_to_tray,
+            parent=self.window,
+            text_scale_percent=self.config.text_scale_percent,
+            density=self.config.density,
+            font_family=self.config.font_family,
         )
         if dialog.exec() != dialog.DialogCode.Accepted:
             return
@@ -240,7 +268,12 @@ class SteadyClickApp(QObject):
                 self.config = replace(self.config, hotkeys=new_bindings)
                 self.window.set_hotkey_bindings(new_bindings)
         self.config = replace(
-            self.config, theme=dialog.theme(), close_to_tray=dialog.close_to_tray()
+            self.config,
+            theme=dialog.theme(),
+            close_to_tray=dialog.close_to_tray(),
+            text_scale_percent=dialog.text_scale_percent(),
+            density=dialog.density(),
+            font_family=dialog.font_family(),
         )
         if errors:
             self.window.show_error(
@@ -250,7 +283,13 @@ class SteadyClickApp(QObject):
         else:
             self.window.clear_error()
         self.window.close_to_tray_enabled = self.config.close_to_tray
-        apply_theme(self._app, self.config.theme)
+        apply_theme(
+            self._app,
+            self.config.theme,
+            text_scale_percent=self.config.text_scale_percent,
+            density=self.config.density,
+            font_family=self.config.font_family,
+        )
         self._save_timer.start()
         # Persist immediately rather than waiting for the debounce timer.
         self._save_timer.stop()
@@ -285,6 +324,7 @@ def run_app(argv: list[str] | None = None) -> int:
     app.setApplicationName("SteadyClick")
     app.setOrganizationName("SteadyClick")
     app.setQuitOnLastWindowClosed(False)
+    register_bundled_fonts()
 
     # Check single-instance *before* building anything that could click
     # or register hotkeys.
@@ -302,7 +342,13 @@ def run_app(argv: list[str] | None = None) -> int:
     config, error = load_config(default_config_path())
     controller = SteadyClickApp(app, config)
     controller._lock_file = lock_file
-    apply_theme(app, config.theme)
+    apply_theme(
+        app,
+        config.theme,
+        text_scale_percent=config.text_scale_percent,
+        density=config.density,
+        font_family=config.font_family,
+    )
     if error:
         controller.window.show_error(error)
     controller.start()

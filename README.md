@@ -92,6 +92,11 @@ emergency-stop button in the window and tray always works.
 ### Options
 
 - **Interval:** 50–5000 ms (slider, spin box, +/− buttons, presets, hotkeys).
+- **Click mode:** Toggle (F6), **Burst** (exactly N clicks, then stops),
+  or **Timed** (runs for the set duration). **Pattern:** Steady,
+  Ramp-up/down between the interval and a pattern-end value, or Pulse
+  (10 clicks, short pause, repeat). CLI mirrors this with `--mode`,
+  `--pattern`, and `--pattern-end`.
 - **Button:** left, right, or middle.
 - **Safety limits:** stop after N seconds and/or N clicks (on by default:
   60 s / 1,000 clicks).
@@ -103,20 +108,27 @@ emergency-stop button in the window and tray always works.
 
 ### Layout: Basic vs Advanced
 
-The window opens small (600×660, minimum 520×480) and scrolls if you make
-it smaller — controls are never clipped. Everyday controls (start/stop,
-interval, mouse button, click/time limits, stats) are always visible.
-Less-used options live under the collapsed **Advanced** section: jitter,
-the target-window focus guard, the hotkey summary, safety notes, and
-the macro panel.
+The window opens small (560×600, minimum 480×420) and scrolls if you make
+it smaller — controls are never clipped. The header (status) and the
+Start / Stop now bar are sticky: always visible while you scroll.
+Everyday autoclick controls (interval, mouse button, click/time limits,
+stats) come first; macros live in their own collapsed **Macros** section
+(full editing in the Macro Builder popup), and less-used options under
+**Advanced**: jitter, the target-window focus guard, the hotkey
+summary, and safety notes.
+
+**Fonts & sizes:** Settings → Appearance offers text size (85–150%),
+density (Comfortable/Compact), the bundled Atkinson Hyperlegible font
+or your system default, and a high-contrast theme.
 
 ### Macros
 
-Under **Advanced → Macro steps**, press **Edit macro…** to open the
-**Macro Builder**: a step list on the left (drag to reorder, duplicate,
-delete) and a contextual editor on the right that changes with the
-selected step type. Add steps from the gallery at the bottom left.
-Nothing runs until you press **Run macro** in the main panel.
+Expand **Macros** in the main window for the step summary, profiles,
+and Run/Dry-run controls. Press **Edit macro…** to open the
+**Macro Builder** popup: a step list on the left (drag to reorder,
+duplicate, delete) and a contextual editor on the right that changes
+with the selected step type. Add steps from the gallery at the bottom
+left. Nothing runs until you press **Run macro**.
 
 Step types:
 

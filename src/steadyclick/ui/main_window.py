@@ -95,8 +95,8 @@ class MainWindow(QMainWindow):
         self._syncing = False
 
         self.setWindowTitle("SteadyClick")
-        self.setMinimumSize(520, 480)
-        self.resize(600, 660)
+        self.setMinimumSize(480, 420)
+        self.resize(560, 600)
         self._build_ui()
         self.set_config(self._base_config)
         self.update_snapshot(clicker.snapshot())
@@ -111,19 +111,15 @@ class MainWindow(QMainWindow):
 
     # -- construction -------------------------------------------------------------
     def _build_ui(self) -> None:
-        central = QWidget(self, objectName="central")
-        root = QVBoxLayout(central)
-        root.setContentsMargins(16, 14, 16, 12)
-        root.setSpacing(10)
-        self.scroll_area = QScrollArea(self)
-        self.scroll_area.setObjectName("scrollArea")
-        self.scroll_area.setWidgetResizable(True)
-        self.scroll_area.setFrameShape(QFrame.Shape.NoFrame)
-        self.scroll_area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        self.scroll_area.setWidget(central)
-        self.setCentralWidget(self.scroll_area)
+        root_widget = QWidget(self, objectName="central")
+        root = QVBoxLayout(root_widget)
+        root.setContentsMargins(0, 0, 0, 0)
+        root.setSpacing(0)
 
-        header = QHBoxLayout()
+        # Sticky header (title + status always visible).
+        header_box = QWidget(root_widget)
+        header = QHBoxLayout(header_box)
+        header.setContentsMargins(16, 12, 16, 6)
         title_box = QVBoxLayout()
         title = QLabel("SteadyClick", objectName="titleLabel")
         subtitle = QLabel(
@@ -140,14 +136,42 @@ class MainWindow(QMainWindow):
         self.status_pill.setProperty("clickerState", "stopped")
         self.status_pill.setSizePolicy(QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Fixed)
         header.addWidget(self.status_pill, 0, Qt.AlignmentFlag.AlignTop)
-        root.addLayout(header)
+        root.addWidget(header_box)
+
+        # Scrollable content.
+        content = QWidget(root_widget, objectName="centralContent")
+        content_layout = QVBoxLayout(content)
+        content_layout.setContentsMargins(16, 16, 16, 12)
+        content_layout.setSpacing(10)
 
         self.error_label = QLabel("", self, objectName="errorLabel")
         self.error_label.setWordWrap(True)
         self.error_label.hide()
-        root.addWidget(self.error_label)
+        content_layout.addWidget(self.error_label)
 
-        actions = QHBoxLayout()
+        content_layout.addWidget(self._build_interval_group())
+        content_layout.addWidget(self._build_button_group())
+        content_layout.addWidget(self._build_limits_group())
+        content_layout.addWidget(self._build_stats())
+
+        self.macros_section = CollapsibleSection("Macros", expanded=False, parent=self)
+        self.macros_section.add_widget(self._build_macro_panel())
+        content_layout.addWidget(self.macros_section)
+        content_layout.addWidget(self._build_advanced())
+        content_layout.addStretch(1)
+
+        self.scroll_area = QScrollArea(self)
+        self.scroll_area.setObjectName("scrollArea")
+        self.scroll_area.setWidgetResizable(True)
+        self.scroll_area.setFrameShape(QFrame.Shape.NoFrame)
+        self.scroll_area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.scroll_area.setWidget(content)
+        root.addWidget(self.scroll_area, 1)
+
+        # Sticky action bar (always visible, even when scrolled deep).
+        actions_box = QWidget(root_widget)
+        actions = QHBoxLayout(actions_box)
+        actions.setContentsMargins(16, 8, 16, 4)
         self.start_stop_button = QPushButton("Start clicking", self, objectName="startStopButton")
         self.start_stop_button.setDefault(False)
         self.start_stop_button.clicked.connect(self._on_start_stop)
@@ -156,15 +180,11 @@ class MainWindow(QMainWindow):
         self.panic_button.clicked.connect(self._on_panic)
         actions.addWidget(self.start_stop_button, 2)
         actions.addWidget(self.panic_button, 1)
-        root.addLayout(actions)
+        root.addWidget(actions_box)
 
-        root.addWidget(self._build_interval_group())
-        root.addWidget(self._build_button_group())
-        root.addWidget(self._build_limits_group())
-        root.addWidget(self._build_stats())
-        root.addWidget(self._build_advanced())
-
-        footer = QHBoxLayout()
+        footer_box = QWidget(root_widget)
+        footer = QHBoxLayout(footer_box)
+        footer.setContentsMargins(16, 0, 16, 10)
         self.settings_button = QPushButton("Settings", self, objectName="settingsButton")
         self.settings_button.clicked.connect(self.settings_requested.emit)
         self.about_button = QPushButton("About", self, objectName="aboutButton")
@@ -175,7 +195,9 @@ class MainWindow(QMainWindow):
         footer.addWidget(self.about_button)
         footer.addStretch(1)
         footer.addWidget(self.quit_button)
-        root.addLayout(footer)
+        root.addWidget(footer_box)
+
+        self.setCentralWidget(root_widget)
 
     def _build_interval_group(self) -> QWidget:
         group = QGroupBox("Click interval", self)
@@ -183,7 +205,7 @@ class MainWindow(QMainWindow):
         layout.setSpacing(8)
 
         row = QHBoxLayout()
-        self.interval_minus = QPushButton("−", self, objectName="intervalMinusButton")
+        self.interval_minus = QPushButton("-", self, objectName="intervalMinusButton")
         self.interval_minus.setFixedWidth(40)
         self.interval_minus.setMinimumHeight(36)
         self.interval_minus.setToolTip(f"Slower by {STEP_MS} ms")
@@ -236,6 +258,36 @@ class MainWindow(QMainWindow):
             setattr(self, f"preset_{value}", btn)
         presets.addStretch(1)
         layout.addLayout(presets)
+
+        mode_row = QHBoxLayout()
+        mode_row.addWidget(QLabel("Mode:", self))
+        self.click_mode_combo = QComboBox(self, objectName="clickModeCombo")
+        self.click_mode_combo.addItem("Toggle", "toggle")
+        self.click_mode_combo.addItem("Burst", "burst")
+        self.click_mode_combo.addItem("Timed", "timed")
+        self.click_mode_combo.setMinimumHeight(32)
+        self.click_mode_combo.currentIndexChanged.connect(self._on_click_mode_changed)
+        mode_row.addWidget(self.click_mode_combo)
+        mode_row.addWidget(QLabel("Pattern:", self))
+        self.pattern_combo = QComboBox(self, objectName="patternCombo")
+        self.pattern_combo.addItem("Steady", "steady")
+        self.pattern_combo.addItem("Ramp up", "ramp_up")
+        self.pattern_combo.addItem("Ramp down", "ramp_down")
+        self.pattern_combo.addItem("Pulse", "pulse")
+        self.pattern_combo.setMinimumHeight(32)
+        self.pattern_combo.currentIndexChanged.connect(self._on_pattern_changed)
+        mode_row.addWidget(self.pattern_combo)
+        self.pattern_end_spin = QSpinBox(self, objectName="patternEndSpin")
+        self.pattern_end_spin.setRange(MIN_INTERVAL_MS, MAX_INTERVAL_MS)
+        self.pattern_end_spin.setSuffix(" ms")
+        self.pattern_end_spin.setMinimumHeight(32)
+        self.pattern_end_spin.setMinimumWidth(100)
+        self.pattern_end_spin.setEnabled(False)
+        self.pattern_end_spin.setToolTip("Ending interval for ramp patterns")
+        self.pattern_end_spin.valueChanged.connect(self._on_pattern_changed)
+        mode_row.addWidget(self.pattern_end_spin)
+        mode_row.addStretch(1)
+        layout.addLayout(mode_row)
         return group
 
     def _build_button_group(self) -> QWidget:
@@ -352,7 +404,6 @@ class MainWindow(QMainWindow):
         hotkey_layout.addWidget(self.edit_hotkeys_button)
         section.add_widget(hotkey_row)
 
-        section.add_widget(self._build_macro_panel())
         return section
 
     def _make_focus_check(self) -> QCheckBox:
@@ -654,6 +705,10 @@ class MainWindow(QMainWindow):
             self.clicks_spin.setValue(config.max_clicks or 1000)
             self.focus_check.setChecked(config.stop_when_unfocused)
             self.jitter_spin.setValue(config.jitter_ms)
+            self._set_combo_data(self.click_mode_combo, config.mode)
+            self._set_combo_data(self.pattern_combo, config.pattern)
+            self.pattern_end_spin.setValue(config.pattern_end_ms or config.interval_ms)
+            self.pattern_end_spin.setEnabled(config.pattern in ("ramp_up", "ramp_down"))
         finally:
             self._syncing = False
         self._update_hotkey_summary(config.hotkeys)
@@ -673,6 +728,13 @@ class MainWindow(QMainWindow):
             max_clicks=(self.clicks_spin.value() if self.clicks_check.isChecked() else None),
             stop_when_unfocused=self.focus_check.isChecked(),
             jitter_ms=self.jitter_spin.value(),
+            mode=str(self.click_mode_combo.currentData()),
+            pattern=str(self.pattern_combo.currentData()),
+            pattern_end_ms=(
+                self.pattern_end_spin.value()
+                if str(self.pattern_combo.currentData()) in ("ramp_up", "ramp_down")
+                else None
+            ),
         )
         return cfg.sanitized()
 
@@ -685,6 +747,9 @@ class MainWindow(QMainWindow):
             max_duration_ms=cfg.max_duration_ms,
             jitter_ms=cfg.jitter_ms,
             stop_when_unfocused=cfg.stop_when_unfocused,
+            mode=cfg.mode,
+            pattern=cfg.pattern,
+            pattern_end_ms=cfg.pattern_end_ms,
         )
 
     def _target_checker(self):
@@ -745,6 +810,31 @@ class MainWindow(QMainWindow):
         cfg = self.config_from_widgets()
         self._clicker.set_button(cfg.button)
         self.config_changed.emit(cfg)
+
+    @staticmethod
+    def _set_combo_data(combo, value: str) -> None:
+        index = combo.findData(value)
+        if index >= 0:
+            combo.setCurrentIndex(index)
+
+    def _on_click_mode_changed(self, _index: int = -1) -> None:
+        if self._syncing:
+            return
+        mode = str(self.click_mode_combo.currentData())
+        if mode == "burst":
+            self.clicks_check.setChecked(True)
+        elif mode == "timed":
+            self.duration_check.setChecked(True)
+        self._push_live_config()
+        self.config_changed.emit(self.config_from_widgets())
+
+    def _on_pattern_changed(self, *_args) -> None:
+        if self._syncing:
+            return
+        pattern = str(self.pattern_combo.currentData())
+        self.pattern_end_spin.setEnabled(pattern in ("ramp_up", "ramp_down"))
+        self._push_live_config()
+        self.config_changed.emit(self.config_from_widgets())
 
     def _on_limits_edited(self, *_args) -> None:
         if self._syncing:

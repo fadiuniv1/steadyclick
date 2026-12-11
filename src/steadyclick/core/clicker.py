@@ -27,10 +27,13 @@ from steadyclick.core.safety import (
     clamp_interval,
     clamp_jitter,
     clamp_optional_limit,
+    pattern_interval_ms,
 )
 from steadyclick.core.state import (
     ClickerSnapshot,
     ClickerState,
+    ClickMode,
+    ClickPattern,
     MouseButton,
     StopReason,
 )
@@ -44,17 +47,38 @@ class ClickerConfig:
     max_duration_ms: int | None = None
     jitter_ms: int = 0
     stop_when_unfocused: bool = False
+    mode: str = "toggle"
+    pattern: str = "steady"
+    pattern_end_ms: int | None = None
 
     def sanitized(self) -> ClickerConfig:
+        try:
+            mode = ClickMode(str(self.mode)).value
+        except ValueError:
+            mode = ClickMode.TOGGLE.value
+        try:
+            pattern = ClickPattern(str(self.pattern)).value
+        except ValueError:
+            pattern = ClickPattern.STEADY.value
+        max_clicks = clamp_optional_limit(self.max_clicks, hard_max=HARD_MAX_CLICKS)
+        max_duration = clamp_optional_limit(self.max_duration_ms, hard_max=HARD_MAX_DURATION_MS)
+        if mode == ClickMode.BURST.value and max_clicks is None:
+            max_clicks = 10
+        if mode == ClickMode.TIMED.value and max_duration is None:
+            max_duration = 10_000
+        pattern_end = (
+            clamp_interval(self.pattern_end_ms) if self.pattern_end_ms is not None else None
+        )
         return replace(
             self,
             interval_ms=clamp_interval(self.interval_ms),
             button=MouseButton.from_value(self.button),
-            max_clicks=clamp_optional_limit(self.max_clicks, hard_max=HARD_MAX_CLICKS),
-            max_duration_ms=clamp_optional_limit(
-                self.max_duration_ms, hard_max=HARD_MAX_DURATION_MS
-            ),
+            max_clicks=max_clicks,
+            max_duration_ms=max_duration,
             jitter_ms=clamp_jitter(self.jitter_ms),
+            mode=mode,
+            pattern=pattern,
+            pattern_end_ms=pattern_end,
         )
 
 
@@ -103,6 +127,8 @@ class Clicker:
                 elapsed_ms=max(0, elapsed),
                 last_stop_reason=self._last_stop_reason,
                 last_error=self._last_error,
+                mode=self._config.mode if self._config is not None else "toggle",
+                pattern=self._config.pattern if self._config is not None else "steady",
             )
 
     _elapsed_frozen_ms = 0
@@ -233,6 +259,9 @@ class Clicker:
                     max_duration_ms=config.max_duration_ms,
                     jitter_ms=config.jitter_ms,
                     stop_when_unfocused=config.stop_when_unfocused,
+                    mode=config.mode,
+                    pattern=config.pattern,
+                    pattern_end_ms=config.pattern_end_ms,
                 )
         self._notify()
 
@@ -292,7 +321,10 @@ class Clicker:
                 jitter_s = 0.0
                 if cfg.jitter_ms:
                     jitter_s = random.uniform(-cfg.jitter_ms, cfg.jitter_ms) / 1000.0
-                step_s = max(0.001, interval_ms / 1000.0 + jitter_s)
+                effective_ms = pattern_interval_ms(
+                    interval_ms, cfg.pattern_end_ms, cfg.pattern, clicks
+                )
+                step_s = max(0.001, effective_ms / 1000.0 + jitter_s)
                 next_due += step_s
                 now = self._clock()
                 if next_due < now:

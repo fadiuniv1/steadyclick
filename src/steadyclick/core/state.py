@@ -41,6 +41,20 @@ class StopReason(StrEnum):
     SHUTDOWN = "shutdown"
 
 
+class ClickMode(StrEnum):
+    TOGGLE = "toggle"
+    BURST = "burst"
+    TIMED = "timed"
+    HOLD = "hold"
+
+
+class ClickPattern(StrEnum):
+    STEADY = "steady"
+    RAMP_UP = "ramp_up"
+    RAMP_DOWN = "ramp_down"
+    PULSE = "pulse"
+
+
 STOP_REASON_LABELS = {
     StopReason.NONE: "Not run yet",
     StopReason.USER: "Stopped by you",
@@ -63,6 +77,8 @@ class ClickerSnapshot:
     elapsed_ms: int
     last_stop_reason: StopReason
     last_error: str | None
+    mode: str = "toggle"
+    pattern: str = "steady"
 
     @property
     def is_running(self) -> bool:

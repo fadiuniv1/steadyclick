@@ -75,3 +75,21 @@ generalises.
   matches); slower uploads (~27 KB/s) still completed in ~30 min —
   the earlier "stalled" curl was progressing, just slowly. Prefer
   draft → upload → publish so a kill never loses the release.
+
+## 2026-12-11 — Manual runbook cycle 4: smaller GUI + fonts + click modes (1.6.0)
+
+- User direction: autoclick-only small main window, macroing in the
+  popup. Shipped: 560×600 default / 480×420 minimum, sticky header +
+  sticky Start/Stop-now bar outside the scroll area, Macros as its own
+  collapsed section in Basic (panel summary + Edit macro… popup),
+  bundled Atkinson Hyperlegible with text-scale/density/high-contrast
+  settings, Toggle/Burst/Timed modes and Steady/Ramp/Pulse patterns in
+  core + GUI + CLI. Hold-to-repeat and click-feedback/trial-pad items
+  from the plan were deferred (not in 1.6.0).
+- v1.5.0 draft release was dropped (its zip predated the font-warning
+  fix and this cycle's changes); 1.6.0 supersedes it.
+- `QFontDatabase.addApplicationFont` crashes the process if called
+  without a QGuiApplication — guard on `instance() is None` and cache
+  the registration result.
+- QListWidget selection can be absent before first show; select row 0
+  explicitly at dialog construction so inspector wiring is live.

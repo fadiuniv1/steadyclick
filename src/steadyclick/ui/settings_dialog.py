@@ -35,6 +35,9 @@ class SettingsDialog(QDialog):
         theme: str = "system",
         close_to_tray: bool = False,
         parent=None,
+        text_scale_percent: int = 100,
+        density: str = "comfortable",
+        font_family: str = "atkinson",
     ) -> None:
         super().__init__(parent)
         self.setWindowTitle("SteadyClick settings")
@@ -77,13 +80,39 @@ class SettingsDialog(QDialog):
         root.addWidget(self.validation_label)
 
         self.theme_combo = QComboBox(objectName="themeCombo", parent=self)
-        for label, value in (("Follow system", "system"), ("Light", "light"), ("Dark", "dark")):
+        for label, value in (
+            ("Follow system", "system"),
+            ("Light", "light"),
+            ("Dark", "dark"),
+            ("High contrast", "contrast"),
+        ):
             self.theme_combo.addItem(label, value)
         index = self.theme_combo.findData(theme)
         if index >= 0:
             self.theme_combo.setCurrentIndex(index)
+        self.text_scale_combo = QComboBox(objectName="textScaleCombo", parent=self)
+        for percent in (90, 100, 115, 130, 150):
+            self.text_scale_combo.addItem(f"{percent}%", percent)
+        scale_index = self.text_scale_combo.findData(int(text_scale_percent))
+        if scale_index >= 0:
+            self.text_scale_combo.setCurrentIndex(scale_index)
+        self.density_combo = QComboBox(objectName="densityCombo", parent=self)
+        self.density_combo.addItem("Comfortable", "comfortable")
+        self.density_combo.addItem("Compact", "compact")
+        density_index = self.density_combo.findData(density)
+        if density_index >= 0:
+            self.density_combo.setCurrentIndex(density_index)
+        self.font_combo = QComboBox(objectName="fontCombo", parent=self)
+        self.font_combo.addItem("Atkinson Hyperlegible (bundled)", "atkinson")
+        self.font_combo.addItem("System default", "system")
+        font_index = self.font_combo.findData(font_family)
+        if font_index >= 0:
+            self.font_combo.setCurrentIndex(font_index)
         form2 = QFormLayout()
         form2.addRow("Appearance", self.theme_combo)
+        form2.addRow("Text size", self.text_scale_combo)
+        form2.addRow("Density", self.density_combo)
+        form2.addRow("Font", self.font_combo)
         root.addLayout(form2)
 
         self.close_to_tray_check = QCheckBox(
@@ -118,12 +147,24 @@ class SettingsDialog(QDialog):
     def close_to_tray(self) -> bool:
         return self.close_to_tray_check.isChecked()
 
+    def text_scale_percent(self) -> int:
+        return int(self.text_scale_combo.currentData())
+
+    def density(self) -> str:
+        return str(self.density_combo.currentData())
+
+    def font_family(self) -> str:
+        return str(self.font_combo.currentData())
+
     # -- internals ----------------------------------------------------------------------
     def _reset_defaults(self) -> None:
         defaults = HotkeyBindings()
         for action, edit in self._edits.items():
             edit.set_value(getattr(defaults, action))
         self.theme_combo.setCurrentIndex(0)
+        self.text_scale_combo.setCurrentIndex(self.text_scale_combo.findData(100))
+        self.density_combo.setCurrentIndex(0)
+        self.font_combo.setCurrentIndex(0)
         self.close_to_tray_check.setChecked(False)
         self._validate()
 

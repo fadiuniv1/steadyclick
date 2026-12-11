@@ -43,6 +43,24 @@ def build_parser() -> argparse.ArgumentParser:
         help="Stop after this many seconds (default: 60, 0 = no limit).",
     )
     parser.add_argument(
+        "--mode",
+        choices=("toggle", "burst", "timed"),
+        default="toggle",
+        help="Click mode: toggle with F6, burst of --max-clicks, or timed for --duration.",
+    )
+    parser.add_argument(
+        "--pattern",
+        choices=("steady", "ramp_up", "ramp_down", "pulse"),
+        default="steady",
+        help="Interval pattern over the run.",
+    )
+    parser.add_argument(
+        "--pattern-end",
+        type=int,
+        default=None,
+        help="Ending interval in ms for ramp patterns (defaults to --interval).",
+    )
+    parser.add_argument(
         "--no-hotkeys", action="store_true", help="CLI mode only: do not register global hotkeys."
     )
     return parser
@@ -58,6 +76,9 @@ def run_cli(args: argparse.Namespace) -> int:
         button=MouseButton.from_value(args.button),
         max_clicks=args.max_clicks or None,
         max_duration_ms=int(args.duration * 1000) if args.duration else None,
+        mode=args.mode,
+        pattern=args.pattern,
+        pattern_end_ms=args.pattern_end,
     ).sanitized()
 
     clicker = Clicker(create_mouse())

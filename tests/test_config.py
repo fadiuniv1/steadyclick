@@ -89,6 +89,21 @@ def test_atomic_save_preserves_valid_file_on_failure(tmp_path, monkeypatch):
     assert p.read_text(encoding="utf-8") == before
 
 
+def test_text_scale_and_appearance_defaults_and_clamps():
+    c = AppConfig()
+    assert c.text_scale_percent == 100
+    assert c.density == "comfortable"
+    assert c.font_family == "atkinson"
+    assert AppConfig.from_dict({"text_scale_percent": 999}).text_scale_percent == 150
+    assert AppConfig.from_dict({"text_scale_percent": 10}).text_scale_percent == 85
+    assert AppConfig.from_dict({"text_scale_percent": "big"}).text_scale_percent == 100
+    assert AppConfig.from_dict({"density": "cozy"}).density == "comfortable"
+    assert AppConfig.from_dict({"density": "compact"}).density == "compact"
+    assert AppConfig.from_dict({"font_family": "comic-sans"}).font_family == "atkinson"
+    assert AppConfig.from_dict({"font_family": "system"}).font_family == "system"
+    assert AppConfig.from_dict({"theme": "contrast"}).theme == "contrast"
+
+
 def test_default_config_path_is_per_user():
     p = default_config_path()
     assert p.name == "config.toml"
