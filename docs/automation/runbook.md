@@ -16,6 +16,12 @@ except the learnings log.
 
 ## Roadmap queue (pick the first unfinished item)
 
+> **Active overnight queue (2026-12-12):**
+> `docs/superpowers/plans/2026-12-12-overnight-enhancement-plan.md`
+> supersedes the ordering below until it completes or expires
+> (2026-12-12 10:00 +02:00). Its guardrails add to these; on conflict,
+> the stricter rule wins.
+
 1. **Macro recording with privacy safeguards** — explicit record mode,
    visible recording indicator, stop hotkey, timestamps converted to
    delay steps. Needs its own plan doc first; never record silently,
