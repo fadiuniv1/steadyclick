@@ -167,9 +167,13 @@ never logged) and can be reloaded or deleted from the profile row.
 Loading a profile fills the editor — nothing runs until you press
 **Run macro**. Corrupt profile entries are skipped with a message.
 
-Planned next (see the plans in `docs/superpowers/plans/`): recording steps
-from live input (with its own privacy safeguards), whole-object template
-matching, and key chords/hold steps.
+Planned next (see the plans in `docs/superpowers/plans/` and the roadmap
+in `docs/automation/runbook.md`): recording steps from live input (with
+its own privacy safeguards), an **image picker** — capture an object
+image and click it wherever it appears in a scan box (template matching
+with a similarity threshold and a drawn best-match preview) — key
+chords/hold steps, and macro organization (sections, folders,
+favorites, undo).
 
 ## Command line
 

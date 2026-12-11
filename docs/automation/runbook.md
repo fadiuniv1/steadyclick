@@ -22,13 +22,56 @@ except the learnings log.
    never capture text content beyond key names the user presses while
    recording is visibly on. When in doubt, pick item 2 instead and note
    why in learnings.
-2. **Fixed-position click steps** — `ClickStep` at explicit (x, y) with
-   a "pick position" helper in the panel.
+2. **Image picker / template matching** — find a captured object *image*
+   inside a scan box and click it (see the implementation sketch below).
+   Deferred until after recording by user decision (2026-12-11).
 3. **Key chords and hold steps** — press-and-hold/release steps in the
    runner and panel.
-4. **Drag-and-drop step reordering** — in addition to Move up/down.
+4. **Macro organization (1.7.0)** — sections, step search/multi-select/
+   undo, folders+favorites library, templates (see
+   `docs/superpowers/plans/2026-12-11-fonts-gui-clicks-macros-enhancement-plan.md`).
 5. Anything the `## Out of scope` sections of prior plans deferred,
    in the order they were written.
+
+(Shipped: fixed-position clicks, drag-and-drop reorder, find-color
+pixel finder, Macro Builder popup, named scan boxes, dry-run.)
+
+### Image picker (template matching) — implementation sketch
+
+Goal: like find-color, but match the object's *shape* instead of any
+single palette color, then click the match.
+
+- **Capture:** "Pick image" button reuses `RegionPickerDialog`; the
+  crop is kept only in memory for preview. For saved profiles the crop
+  is written as a small PNG into a per-user `templates/` folder next to
+  `macros.json` (gitignored; never logged, never synced) and the step
+  stores only the template file name + search box + threshold.
+- **Step:** `ImageMatchStep(button, region, template, threshold=0.90,
+  click_offset="center", on_not_found="skip"|"stop")`, serialized like
+  `FindColorStep` but referencing the template name instead of a palette.
+- **Matching (v1, no new dependencies):** pure-Python normalized
+  similarity over the captured frame — downscale both search region and
+  template to a capped working size (e.g. ≤200×200) with a stride sample,
+  score candidate positions by mean absolute RGB difference, best score
+  >= threshold wins. Exact pixel loops in Python are too slow at full
+  resolution, hence the cap; revisit with numpy/OpenCV only if a plan
+  justifies the dependency.
+- **Click point:** center of the best match by default; optional
+  custom offset (dx, dy in template pixels). Panic/stop re-checked
+  after capture and before move+click, same as find-color.
+- **UI:** a match-mode toggle in the find inspector (Colors | Image);
+  template thumbnail preview, threshold slider with live Test-scan
+  score + best-match rectangle drawn on the canvas, click-offset
+  choice (Center / Top-left / Custom point).
+- **Later phases:** multi-scale search (0.75×/1×/1.5× template),
+  grayscale mode, transparent/background masking, click nearest-to-
+  cursor when several matches pass.
+- **Risks to design around:** DPI scaling (template captured at
+  device pixels; scale candidates by `pixel_scale`), window moves
+  (scan box is absolute — same caveat as find-color), dynamic/animated
+  content and DRM/black captures (threshold + Test scan make failures
+  visible before running), false positives (show the best score in
+  Test scan so users see margin).
 
 When the queue is exhausted, the run writes a short "queue empty"
 report, appends it to learnings, and stops. It does not invent features.
