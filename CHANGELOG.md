@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.8.1
+
+- **Critical coordinate fix:** on scaled displays (e.g. 125%), moves
+  from fixed clicks, find-color, and image matching landed scaled
+  toward the origin (e.g. −90/−74 px error at 125%) because logical
+  Qt coordinates were passed to Windows as physical pixels. Mouse
+  adapters now convert logical↔physical per-screen (DPI-aware), so
+  `mouse.move`/`position` consistently use logical coordinates
+  everywhere (picker, capture, spins, clicks).
+
 ## 1.8.0
 
 - **Image picker (template matching):** in the Builder, switch a
