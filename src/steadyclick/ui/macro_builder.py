@@ -10,7 +10,16 @@ from __future__ import annotations
 from dataclasses import replace
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtGui import QColor, QImage, QMouseEvent, QPainter, QPen, QPixmap
+from PySide6.QtGui import (
+    QColor,
+    QImage,
+    QKeySequence,
+    QMouseEvent,
+    QPainter,
+    QPen,
+    QPixmap,
+    QShortcut,
+)
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QComboBox,
@@ -79,6 +88,11 @@ class ThumbnailCanvas(QWidget):
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
         self.setObjectName("findCanvas")
+        self.setAccessibleName("Captured screen thumbnail")
+        self.setAccessibleDescription(
+            "Screenshot thumbnail with object and scan boxes. "
+            "Click a pixel to add its color to the palette."
+        )
         self.setMinimumHeight(170)
         self._frame: ScreenFrame | None = None
         self._scan_region: tuple[int, int, int, int] | None = None
@@ -211,6 +225,9 @@ class MacroBuilderDialog(QDialog):
         self._pick_region = pick_region or self._default_pick_region
         self._steps = list(steps)
         self._syncing = False
+        self._undo_stack: list[list] = []
+        self._redo_stack: list[list] = []
+        self._inspector_checkpoint_pending = False
 
         self._find_palette: list = []
         self._find_palette_dirty = False
@@ -240,6 +257,7 @@ class MacroBuilderDialog(QDialog):
 
         self._refresh_list(select_row=0 if self._steps else None)
         self._refresh_boxes()
+        self._update_undo_buttons()
         self._on_selection_changed()
 
     # -- construction ----------------------------------------------------------------
@@ -283,6 +301,18 @@ class MacroBuilderDialog(QDialog):
         ):
             move_row.addWidget(btn)
         layout.addLayout(move_row)
+
+        undo_row = QHBoxLayout()
+        self.undo_button = self._small_button("Undo", "builderUndo")
+        self.undo_button.clicked.connect(self._undo)
+        self.redo_button = self._small_button("Redo", "builderRedo")
+        self.redo_button.clicked.connect(self._redo)
+        undo_row.addWidget(self.undo_button)
+        undo_row.addWidget(self.redo_button)
+        undo_row.addStretch(1)
+        layout.addLayout(undo_row)
+        QShortcut(QKeySequence.StandardKey.Undo, self).activated.connect(self._undo)
+        QShortcut(QKeySequence.StandardKey.Redo, self).activated.connect(self._redo)
 
         gallery_title = QLabel("Add step", self, objectName="sectionLabel")
         layout.addWidget(gallery_title)
@@ -535,15 +565,68 @@ class MacroBuilderDialog(QDialog):
             if step is None:
                 return
             steps.append(step)
-        if len(steps) == len(self._steps):
+        if len(steps) == len(self._steps) and steps != self._steps:
+            self._push_undo()
             self._steps = steps
         self._load_current_inspector()
+
+    def _push_undo(self) -> None:
+        self._undo_stack.append(list(self._steps))
+        if len(self._undo_stack) > 50:
+            self._undo_stack.pop(0)
+        self._redo_stack.clear()
+        self._update_undo_buttons()
+
+    def _checkpoint_inspector(self) -> None:
+        """First edit of the currently loaded step pushes one undo snapshot."""
+        if self._inspector_checkpoint_pending:
+            self._push_undo()
+            self._inspector_checkpoint_pending = False
+
+    def _update_undo_buttons(self) -> None:
+        if hasattr(self, "undo_button"):
+            self.undo_button.setEnabled(bool(self._undo_stack))
+            self.redo_button.setEnabled(bool(self._redo_stack))
+
+    def _undo(self) -> None:
+        if not self._undo_stack:
+            return
+        self._redo_stack.append(list(self._steps))
+        row = self._selected_index()
+        self._steps = self._undo_stack.pop()
+        if self._steps:
+            row = max(0, min(row if row >= 0 else 0, len(self._steps) - 1))
+        self._inspector_checkpoint_pending = False
+        self._refresh_list(select_row=row if self._steps else None)
+        self._update_undo_buttons()
+
+    def _redo(self) -> None:
+        if not self._redo_stack:
+            return
+        self._undo_stack.append(list(self._steps))
+        row = self._selected_index()
+        self._steps = self._redo_stack.pop()
+        if self._steps:
+            row = max(0, min(row if row >= 0 else 0, len(self._steps) - 1))
+        self._inspector_checkpoint_pending = False
+        self._refresh_list(select_row=row if self._steps else None)
+        self._update_undo_buttons()
+
+    def _update_list_item(self, index: int) -> None:
+        """Refresh one row in place (keeps long lists responsive while editing)."""
+        if not (0 <= index < self.step_list.count()):
+            return
+        step = self._steps[index]
+        item = self.step_list.item(index)
+        item.setText(f"{step_icon(step)}  {step.describe()}")
+        item.setData(Qt.ItemDataRole.UserRole, step)
 
     def _selected_index(self) -> int:
         row = self.step_list.currentRow()
         return row if 0 <= row < len(self._steps) else -1
 
     def _gallery_add(self, step) -> None:
+        self._push_undo()
         self._steps.append(step)
         self._refresh_list(select_row=len(self._steps) - 1)
 
@@ -552,6 +635,7 @@ class MacroBuilderDialog(QDialog):
         target = index + delta
         if index < 0 or not (0 <= target < len(self._steps)):
             return
+        self._push_undo()
         self._steps[index], self._steps[target] = self._steps[target], self._steps[index]
         self._refresh_list(select_row=target)
 
@@ -559,6 +643,7 @@ class MacroBuilderDialog(QDialog):
         index = self._selected_index()
         if index < 0:
             return
+        self._push_undo()
         copied = step_from_dict(step_to_dict(self._steps[index]))
         self._steps.insert(index + 1, copied)
         self._refresh_list(select_row=index + 1)
@@ -567,6 +652,7 @@ class MacroBuilderDialog(QDialog):
         index = self._selected_index()
         if index < 0:
             return
+        self._push_undo()
         del self._steps[index]
         select = min(index, len(self._steps) - 1) if self._steps else None
         self._refresh_list(select_row=select)
@@ -599,6 +685,7 @@ class MacroBuilderDialog(QDialog):
         index = self._selected_index()
         if index < 0:
             return
+        self._inspector_checkpoint_pending = True
         step = self._steps[index]
         self._syncing = True
         try:
@@ -638,6 +725,7 @@ class MacroBuilderDialog(QDialog):
         if index < 0:
             return
         step = self._steps[index]
+        self._checkpoint_inspector()
         page = self.inspector_stack.currentIndex()
         try:
             if page == 0 and isinstance(step, ClickStep):
@@ -662,7 +750,7 @@ class MacroBuilderDialog(QDialog):
                 spec = normalize_hotkey(self.key_edit.text().strip())
                 self._steps[index] = replace(step, spec=spec)
                 self.status_label.setText("")
-                self._refresh_list(select_row=index)
+                self._update_list_item(index)
                 return
             elif page == 5 and isinstance(step, MoveStep):
                 self._steps[index] = replace(
@@ -673,7 +761,7 @@ class MacroBuilderDialog(QDialog):
         except ValueError as exc:
             self.status_label.setText(f"Not applied: {exc}")
             return
-        self._refresh_list(select_row=index)
+        self._update_list_item(index)
 
     def _fixed_from_cursor(self) -> None:
         x, y = self._runner.mouse_position()
@@ -722,7 +810,8 @@ class MacroBuilderDialog(QDialog):
             on_not_found=str(self.find_not_found_combo.currentData()),
         )
         self._find_palette_dirty = False
-        self._refresh_list(select_row=index)
+        self._update_list_item(index)
+        self._refresh_canvas()
 
     def _refresh_canvas(self) -> None:
         self.find_canvas.set_frame(self._find_frame, self._find_region(), self._find_match)
@@ -823,6 +912,7 @@ class MacroBuilderDialog(QDialog):
             swatch.setFixedSize(22, 22)
             swatch.setStyleSheet(f"background-color: rgb({r},{g},{b}); border: 1px solid #5F6B68;")
             swatch.setToolTip(f"rgb({r}, {g}, {b}) — click to remove")
+            swatch.setAccessibleName(f"Remove color rgb({r}, {g}, {b})")
             swatch.clicked.connect(lambda _checked=False, i=index: self._find_remove_color(i))
             layout.addWidget(swatch)
         layout.addStretch(1)

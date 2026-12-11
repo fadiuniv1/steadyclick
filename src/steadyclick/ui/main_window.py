@@ -10,7 +10,7 @@ from __future__ import annotations
 from dataclasses import replace
 
 from PySide6.QtCore import Qt, QTimer, Signal
-from PySide6.QtGui import QCloseEvent
+from PySide6.QtGui import QBrush, QCloseEvent, QColor
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QButtonGroup,
@@ -225,6 +225,7 @@ class MainWindow(QMainWindow):
         self.interval_minus.setFixedWidth(40)
         self.interval_minus.setMinimumHeight(36)
         self.interval_minus.setToolTip(f"Slower by {STEP_MS} ms")
+        self.interval_minus.setAccessibleName("Increase interval (slower)")
         self.interval_minus.clicked.connect(lambda: self._step_interval(STEP_MS))
         self.interval_spin = QSpinBox(self, objectName="intervalSpin")
         self.interval_spin.setRange(MIN_INTERVAL_MS, MAX_INTERVAL_MS)
@@ -237,6 +238,7 @@ class MainWindow(QMainWindow):
         self.interval_plus.setFixedWidth(40)
         self.interval_plus.setMinimumHeight(36)
         self.interval_plus.setToolTip(f"Faster by {STEP_MS} ms")
+        self.interval_plus.setAccessibleName("Decrease interval (faster)")
         self.interval_plus.clicked.connect(lambda: self._step_interval(-STEP_MS))
         self.cps_label = QLabel("10 clicks/sec", self, objectName="cpsLabel")
         row.addWidget(self.interval_minus)
@@ -743,6 +745,18 @@ class MainWindow(QMainWindow):
             return
         self._update_macro_status()
 
+    def _highlight_running_row(self, index: int) -> None:
+        """Background-highlight the executing row without stealing selection."""
+        if getattr(self, "_highlighted_row", -1) == index:
+            return
+        self._highlighted_row = index
+        for row in range(self.macro_step_list.count()):
+            item = self.macro_step_list.item(row)
+            if row == index:
+                item.setBackground(QBrush(QColor("#D9F0E9")))
+            else:
+                item.setBackground(QBrush())
+
     def _on_macro_stop(self) -> None:
         self.macro_runner.stop()
         self._update_macro_status()
@@ -755,8 +769,10 @@ class MainWindow(QMainWindow):
         self.macro_run_button.setEnabled(not running)
         self.macro_dry_run_button.setEnabled(not running)
         self.macro_stop_button.setEnabled(running)
-        if running and 0 <= snap.step_index < len(self._macro_steps):
-            self.macro_step_list.setCurrentRow(snap.step_index)
+        if running:
+            self._highlight_running_row(snap.step_index)
+        elif getattr(self, "_highlighted_row", -1) >= 0:
+            self._highlight_running_row(-1)
         if running:
             total = max(1, len(self._macro_steps))
             index = min(snap.step_index + 1, total)

@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.7.1
+
+- Builder edits are now incremental: inspector changes update only the
+  edited row instead of rebuilding the whole step list, so long macros
+  stay responsive while editing.
+- Builder undo/redo (buttons + Ctrl+Z/Y) for structural edits and
+  inspector changes, with a 50-step history.
+- The running macro step is highlighted by row background instead of
+  selection, so live highlighting never fights what the user selected.
+- Accessibility: names for the interval −/+ buttons, palette swatches,
+  and the find-color canvas; symbol buttons use a font with guaranteed
+  glyphs.
+- Audit fixes: guard font registration when no GUI app exists (was able
+  to crash headless callers), and correct `QShortcut` import (QtGui).
+
 ## 1.7.0
 
 - **Tabbed interface:** Autoclicker | Macros | Advanced. The main window

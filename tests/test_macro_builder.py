@@ -169,6 +169,46 @@ def test_working_copy_does_not_mutate_caller_list(qtbot, tmp_path):
     assert len(dialog.result_steps()) == 2
 
 
+def test_inspector_edit_does_not_rebuild_whole_list(qtbot, tmp_path):
+    runner = MacroRunner(FakeMouse(), FakeKeyboard(), screen=FakeScreen(ScreenFrame(0, 0, ())))
+    steps = [DelayStep(100 + i) for i in range(50)]
+    dialog = MacroBuilderDialog(
+        steps=steps, runner=runner, store=MacroStore(tmp_path / "m.json"), pick_region=lambda: None
+    )
+    qtbot.addWidget(dialog)
+    dialog.show()
+    first_item = dialog.step_list.item(0)
+    dialog.step_list.setCurrentRow(25)
+    dialog.delay_spin.setValue(999)
+    # Untouched rows keep their item objects (no full rebuild), edited row updated.
+    assert dialog.step_list.item(0) is first_item
+    assert dialog.result_steps()[25] == DelayStep(999)
+
+
+def test_builder_undo_redo_structural_and_edit(qtbot, tmp_path):
+    runner = MacroRunner(FakeMouse(), FakeKeyboard(), screen=FakeScreen(ScreenFrame(0, 0, ())))
+    dialog = MacroBuilderDialog(
+        steps=[DelayStep(100)],
+        runner=runner,
+        store=MacroStore(tmp_path / "m.json"),
+        pick_region=lambda: None,
+    )
+    qtbot.addWidget(dialog)
+    dialog.show()
+    dialog.add_click_button.click()
+    assert len(dialog.result_steps()) == 2
+    dialog.undo_button.click()
+    assert dialog.result_steps() == [DelayStep(100)]
+    dialog.redo_button.click()
+    assert len(dialog.result_steps()) == 2
+
+    dialog.step_list.setCurrentRow(0)
+    dialog.delay_spin.setValue(555)
+    assert dialog.result_steps()[0] == DelayStep(555)
+    dialog.undo_button.click()
+    assert dialog.result_steps()[0] == DelayStep(100)
+
+
 def test_find_gallery_default_step_is_valid(builder):
     dialog, *_ = builder
     dialog.add_find_button.click()

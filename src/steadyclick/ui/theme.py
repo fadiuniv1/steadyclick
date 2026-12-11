@@ -210,6 +210,11 @@ QPushButton#panicButton:hover {{
     background: {c["danger"]};
     color: #FFFFFF;
 }}
+QPushButton#intervalMinusButton, QPushButton#intervalPlusButton {{
+    font-family: "Segoe UI", "Noto Sans", sans-serif;
+    font-size: 18px;
+    font-weight: 700;
+}}
 QPushButton#presetButton, QPushButton#stepButton {{
     padding: 5px 10px;
 }}

@@ -334,9 +334,21 @@ def test_macro_running_step_is_highlighted(rig, qtbot):
     dialog.accept()
     QApplication.instance().processEvents()
     window.macro_run_button.click()
-    # During the 600 ms delay step (index 1) the panel highlights that row.
-    qtbot.waitUntil(lambda: window.macro_step_list.currentRow() == 1, timeout=3000)
+
+    def _delay_highlighted():
+        item = window.macro_step_list.item(1)
+        return item is not None and item.background().color().name() == "#d9f0e9"
+
+    # During the 600 ms delay step (index 1) its row is highlighted via
+    # background (not selection, so it never fights the user's selection).
+    qtbot.waitUntil(_delay_highlighted, timeout=3000)
     window.macro_runner.panic_stop()
+
+
+def test_icon_controls_have_accessible_names(rig, qtbot):
+    _, _, window = rig
+    assert window.interval_minus.accessibleName() != ""
+    assert window.interval_plus.accessibleName() != ""
 
 
 def test_macro_move_step_up_down(rig, qtbot):

@@ -91,6 +91,23 @@ generalises.
   resetting) and replaced by 1.7.0; sections/folders/undo from the
   master plan remain queued.
 
+## 2026-12-11 — Manual runbook cycle 6: bug audit + builder fixes (1.7.1)
+
+- Audit (find-bugs pass over recent diffs + full suite): no dangerous
+  patterns (no eval/subprocess/pickle/shell); exceptions are fail-safe
+  by design. Real defects found were UX/perf class:
+  - Builder rebuilt the entire QListWidget on every inspector keystroke
+    — late-start lag on long macros. Fixed with single-item updates;
+    regression-tested by item identity over 50 steps.
+  - Running-step highlight used selection, fighting the user's own
+    selection every 250 ms poll. Now a row background.
+  - Icon-only controls had empty accessible names (+ glyph font for
+    −/+ in the bundled subset font).
+  - `QShortcut` is in QtGui (not QtWidgets) under Qt6 — caught at
+    import by tests before shipping.
+- Shipped builder undo/redo (structural + first-edit-per-selection
+  checkpoints, 50 deep) as the enhancement portion of this cycle.
+
 ## 2026-12-11 — Manual runbook cycle 4: smaller GUI + fonts + click modes (1.6.0)
 
 - User direction: autoclick-only small main window, macroing in the
