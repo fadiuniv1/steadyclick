@@ -18,6 +18,35 @@ stops the instant you say so, and never starts by itself.
 - **Tested core:** the click scheduler is covered by unit tests with a fake
   mouse (no real clicks in tests).
 
+## Screenshots
+
+<p align="center">
+  <img src="docs/images/main-window.png" alt="SteadyClick main window" width="620">
+</p>
+
+*Basic controls always visible: start / emergency stop, interval with
+clicks-per-second readout, mouse button, click/time limits, run stats.*
+
+<p align="center">
+  <img src="docs/images/find-color.png" alt="Find-color pixel finder in the macro panel" width="620">
+</p>
+
+*Advanced → Macro steps with the pixel finder: captured palette swatches,
+scan box, tolerance, and a Test scan result (nothing was clicked).*
+
+<p align="center">
+  <img src="docs/images/region-picker.png" alt="Region picker overlay" width="760">
+</p>
+
+*Pick object colors / Pick scan box drag a rectangle on screen
+(synthetic background shown for docs).*
+
+<p align="center">
+  <img src="docs/images/settings.png" alt="Settings dialog with hotkey capture" width="520">
+</p>
+
+*Settings: remappable hotkeys with conflict checking, appearance, tray behavior.*
+
 ## Use it responsibly
 
 Only use SteadyClick in apps and services where automation is allowed, and

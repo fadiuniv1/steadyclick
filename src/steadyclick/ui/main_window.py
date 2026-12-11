@@ -817,6 +817,10 @@ class MainWindow(QMainWindow):
             item = layout.takeAt(0)
             widget = item.widget()
             if widget is not None:
+                # Hide + detach now: deleteLater alone leaves the old
+                # widget painted over the new swatches until deletion runs.
+                widget.hide()
+                widget.setParent(None)
                 widget.deleteLater()
         if not self._find_palette:
             empty = QLabel("(none captured)", self.macro_palette_row)
