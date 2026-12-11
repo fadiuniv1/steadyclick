@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.7.0
+
+- **Tabbed interface:** Autoclicker | Macros | Advanced. The main window
+  stays small and autoclick-focused (sticky Start/Stop-now bar on every
+  tab); macro editing lives in the Macro Builder popup.
+- **Saved-macros grid:** saved profiles appear as cards (name, step
+  count, loops) with one-click Load/Delete on the Macros tab.
+- Scroll-area surfaces now follow the theme canvas in all tabs.
+- Plan: `docs/superpowers/plans/2026-12-11-fonts-gui-clicks-macros-enhancement-plan.md`
+  (Release 1.7.0 portion; sections/folders/undo remain planned).
+
 ## 1.6.0
 
 - **Smaller, autoclick-first window:** opens at 560×600 (minimum

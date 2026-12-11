@@ -123,11 +123,11 @@ QMainWindow, QDialog {{
 QWidget#central {{
     background: {c["canvas"]};
 }}
-QScrollArea#scrollArea {{
+QScrollArea {{
     background: {c["canvas"]};
     border: none;
 }}
-QScrollArea#scrollArea > QWidget > QWidget {{
+QScrollArea > QWidget > QWidget {{
     background: {c["canvas"]};
 }}
 QWidget#centralContent {{

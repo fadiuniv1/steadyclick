@@ -1,6 +1,6 @@
 import pytest
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QFrame, QLabel, QPushButton
 
 from fakes import FakeMouse, wait_until
 from steadyclick.core.clicker import Clicker
@@ -204,16 +204,24 @@ def test_click_mode_and_pattern_controls(rig, qtbot):
     assert cfg.pattern_end_ms == 50
 
 
-def test_macros_section_collapsed_by_default(rig, qtbot):
+def test_tabs_autoclicker_first_and_macros_on_own_tab(rig, qtbot):
     _, _, window = rig
     QApplication.instance().processEvents()
-    assert window.macros_section.is_expanded() is False
+    assert window.tabs.count() == 3
+    assert window.tabs.tabText(0) == "Autoclicker"
+    assert window.tabs.tabText(1) == "Macros"
+    assert window.tabs.tabText(2) == "Advanced"
+    assert window.tabs.currentIndex() == 0
     assert window.macro_step_list.isVisible() is False
-    assert window.macro_edit_button.isVisible() is False
+    window.tabs.setCurrentIndex(1)
+    QApplication.instance().processEvents()
+    assert window.macro_step_list.isVisible() is True
+    assert window.macro_edit_button.isVisible() is True
 
 
 def test_advanced_collapsed_by_default(rig, qtbot):
     _, _, window = rig
+    window.tabs.setCurrentIndex(window.tabs.indexOf(window.advanced_page))
     QApplication.instance().processEvents()
     assert window.advanced_section.is_expanded() is False
     assert window.jitter_spin.isVisible() is False
@@ -223,6 +231,7 @@ def test_advanced_collapsed_by_default(rig, qtbot):
 def test_expanding_advanced_shows_advanced_controls(rig, qtbot):
     _, _, window = rig
     window.resize(600, 660)
+    window.tabs.setCurrentIndex(window.tabs.indexOf(window.advanced_page))
     window.advanced_section.set_expanded(True)
     QApplication.instance().processEvents()
     assert window.jitter_spin.isVisible() is True
@@ -231,7 +240,7 @@ def test_expanding_advanced_shows_advanced_controls(rig, qtbot):
 
 def test_basic_controls_present_at_minimum_size(rig, qtbot):
     _, _, window = rig
-    window.resize(520, 480)
+    window.resize(480, 420)
     QApplication.instance().processEvents()
     assert window.start_stop_button.isVisible() is True
     assert window.interval_spin.isVisible() is True
@@ -584,3 +593,27 @@ def test_macro_profile_empty_name_rejected(rig, qtbot):
     window.macro_save_button.click()
     assert window.macro_store.list_names() == []
     assert window.macro_status_label.text() != ""
+
+
+def test_macro_library_grid_shows_saved_cards(rig, qtbot):
+    _, _, window = rig
+    from steadyclick.core.macro import ClickStep, Macro
+
+    window.tabs.setCurrentIndex(1)
+    window.macro_store.save(Macro("alpha", steps=(ClickStep(),), loops=2))
+    window.macro_store.save(Macro("beta", steps=(ClickStep(), ClickStep()), loops=1))
+    window._refresh_macro_library()
+    QApplication.instance().processEvents()
+
+    cards = [w for w in window.findChildren(QFrame) if w.property("profileName")]
+    assert sorted(c.property("profileName") for c in cards) == ["alpha", "beta"]
+    alpha = next(c for c in cards if c.property("profileName") == "alpha")
+    texts = " ".join(label.text() for label in alpha.findChildren(QLabel))
+    assert "alpha" in texts and "1 steps" in texts
+
+    load_buttons = [b for b in alpha.findChildren(QPushButton) if b.text() == "Load"]
+    assert load_buttons
+    load_buttons[0].click()
+    QApplication.instance().processEvents()
+    assert window.macro_name_edit.text() == "alpha"
+    assert len(window.macro_steps()) == 1

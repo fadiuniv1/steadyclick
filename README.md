@@ -24,8 +24,16 @@ stops the instant you say so, and never starts by itself.
   <img src="docs/images/main-window.png" alt="SteadyClick main window" width="620">
 </p>
 
-*Basic controls always visible: start / emergency stop, interval with
-clicks-per-second readout, mouse button, click/time limits, run stats.*
+*Autoclicker tab: interval with clicks-per-second readout, mouse
+button, click/time limits, stats — with Start / emergency-stop sticky
+below.*
+
+<p align="center">
+  <img src="docs/images/macros-tab.png" alt="Macros tab with saved macro cards" width="620">
+</p>
+
+*Macros tab: step summary, profiles, saved-macro cards with one-click
+Load/Delete, and Run / Dry-run controls.*
 
 <p align="center">
   <img src="docs/images/macro-builder.png" alt="Macro Builder popup with the find-color inspector" width="760">
@@ -108,13 +116,14 @@ emergency-stop button in the window and tray always works.
 
 ### Layout: Basic vs Advanced
 
-The window opens small (560×600, minimum 480×420) and scrolls if you make
-it smaller — controls are never clipped. The header (status) and the
-Start / Stop now bar are sticky: always visible while you scroll.
-Everyday autoclick controls (interval, mouse button, click/time limits,
-stats) come first; macros live in their own collapsed **Macros** section
-(full editing in the Macro Builder popup), and less-used options under
-**Advanced**: jitter, the target-window focus guard, the hotkey
+The window opens small (560×600, minimum 480×420) and is organized into
+three tabs — **Autoclicker**, **Macros**, **Advanced** — so each page
+stays short and focused. The header (status) and the Start / Stop now
+bar are sticky: always visible on every tab. The Autoclicker tab holds
+just interval/mode/pattern, mouse button, limits, and stats; the
+Macros tab holds the step summary, profiles, a saved-macros card grid,
+and Run/Dry-run controls (full editing in the Macro Builder popup);
+Advanced holds jitter, the target-window focus guard, the hotkey
 summary, and safety notes.
 
 **Fonts & sizes:** Settings → Appearance offers text size (85–150%),
@@ -123,8 +132,9 @@ or your system default, and a high-contrast theme.
 
 ### Macros
 
-Expand **Macros** in the main window for the step summary, profiles,
-and Run/Dry-run controls. Press **Edit macro…** to open the
+On the **Macros** tab you'll find the step summary, profiles, a grid of
+saved-macro cards (one-click Load/Delete), and Run/Dry-run controls.
+Press **Edit macro…** to open the
 **Macro Builder** popup: a step list on the left (drag to reorder,
 duplicate, delete) and a contextual editor on the right that changes
 with the selected step type. Add steps from the gallery at the bottom

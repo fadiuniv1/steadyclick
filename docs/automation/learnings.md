@@ -76,6 +76,21 @@ generalises.
   the earlier "stalled" curl was progressing, just slowly. Prefer
   draft → upload → publish so a kill never loses the release.
 
+## 2026-12-11 — Manual runbook cycle 5: tabbed GUI + macros grid (1.7.0)
+
+- User direction: smaller autoclick-only window, separate pages/tabs,
+  grid for macros. Shipped: Autoclicker | Macros | Advanced tabs with
+  sticky header/actions on every tab, Macros tab with step summary,
+  profiles, Run/Dry-run, and a saved-macros card grid (Load/Delete).
+  Builder popup remains the sole step editor.
+- Scroll-viewports default to a black base under the Windows style —
+  style `QScrollArea` and its viewport child with the theme canvas
+  generically, not just by objectName (the Macros scroll area showed
+  black backgrounds and invisible labels until fixed).
+- v1.6.0 draft was superseded before publishing (its upload kept
+  resetting) and replaced by 1.7.0; sections/folders/undo from the
+  master plan remain queued.
+
 ## 2026-12-11 — Manual runbook cycle 4: smaller GUI + fonts + click modes (1.6.0)
 
 - User direction: autoclick-only small main window, macroing in the

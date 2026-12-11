@@ -17,6 +17,7 @@ from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
     QFrame,
+    QGridLayout,
     QGroupBox,
     QHBoxLayout,
     QLabel,
@@ -31,6 +32,7 @@ from PySide6.QtWidgets import (
     QSizePolicy,
     QSlider,
     QSpinBox,
+    QTabWidget,
     QVBoxLayout,
     QWidget,
 )
@@ -138,26 +140,20 @@ class MainWindow(QMainWindow):
         header.addWidget(self.status_pill, 0, Qt.AlignmentFlag.AlignTop)
         root.addWidget(header_box)
 
-        # Scrollable content.
-        content = QWidget(root_widget, objectName="centralContent")
-        content_layout = QVBoxLayout(content)
-        content_layout.setContentsMargins(16, 16, 16, 12)
+        # Tabbed pages: Autoclicker (small, focused) | Macros | Advanced.
+        autoclick_content = QWidget(root_widget, objectName="centralContent")
+        content_layout = QVBoxLayout(autoclick_content)
+        content_layout.setContentsMargins(16, 10, 16, 12)
         content_layout.setSpacing(10)
 
         self.error_label = QLabel("", self, objectName="errorLabel")
         self.error_label.setWordWrap(True)
         self.error_label.hide()
         content_layout.addWidget(self.error_label)
-
         content_layout.addWidget(self._build_interval_group())
         content_layout.addWidget(self._build_button_group())
         content_layout.addWidget(self._build_limits_group())
         content_layout.addWidget(self._build_stats())
-
-        self.macros_section = CollapsibleSection("Macros", expanded=False, parent=self)
-        self.macros_section.add_widget(self._build_macro_panel())
-        content_layout.addWidget(self.macros_section)
-        content_layout.addWidget(self._build_advanced())
         content_layout.addStretch(1)
 
         self.scroll_area = QScrollArea(self)
@@ -165,8 +161,28 @@ class MainWindow(QMainWindow):
         self.scroll_area.setWidgetResizable(True)
         self.scroll_area.setFrameShape(QFrame.Shape.NoFrame)
         self.scroll_area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        self.scroll_area.setWidget(content)
-        root.addWidget(self.scroll_area, 1)
+        self.scroll_area.setWidget(autoclick_content)
+        self.autoclick_page = self.scroll_area
+
+        macros_scroll = QScrollArea(self)
+        macros_scroll.setObjectName("macrosScrollArea")
+        macros_scroll.setWidgetResizable(True)
+        macros_scroll.setFrameShape(QFrame.Shape.NoFrame)
+        macros_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        macros_scroll.setWidget(self._build_macro_panel())
+        self.macros_page = macros_scroll
+
+        self.advanced_page = QWidget(self, objectName="advancedPage")
+        advanced_layout = QVBoxLayout(self.advanced_page)
+        advanced_layout.setContentsMargins(16, 10, 16, 12)
+        advanced_layout.addWidget(self._build_advanced())
+        advanced_layout.addStretch(1)
+
+        self.tabs = QTabWidget(self, objectName="mainTabs")
+        self.tabs.addTab(self.scroll_area, "Autoclicker")
+        self.tabs.addTab(macros_scroll, "Macros")
+        self.tabs.addTab(self.advanced_page, "Advanced")
+        root.addWidget(self.tabs, 1)
 
         # Sticky action bar (always visible, even when scrolled deep).
         actions_box = QWidget(root_widget)
@@ -511,7 +527,22 @@ class MainWindow(QMainWindow):
         self.macro_status_label = QLabel("", self, objectName="sectionHint")
         self.macro_status_label.setWordWrap(True)
         layout.addWidget(self.macro_status_label)
+
+        library_title = QLabel("Saved macros", self, objectName="sectionLabel")
+        layout.addWidget(library_title)
+        self.macro_library_scroll = QScrollArea(self)
+        self.macro_library_scroll.setObjectName("macroLibraryScroll")
+        self.macro_library_scroll.setWidgetResizable(True)
+        self.macro_library_scroll.setFrameShape(QFrame.Shape.NoFrame)
+        self.macro_library_scroll.setMinimumHeight(120)
+        self.macro_library_container = QWidget(self.macro_library_scroll)
+        self.macro_library_grid = QGridLayout(self.macro_library_container)
+        self.macro_library_grid.setSpacing(8)
+        self.macro_library_grid.setContentsMargins(4, 4, 4, 4)
+        self.macro_library_scroll.setWidget(self.macro_library_container)
+        layout.addWidget(self.macro_library_scroll)
         self._macro_refresh_profiles()
+        self._refresh_macro_library()
         if self.macro_store.load_errors:
             self.macro_status_label.setText(" ".join(self.macro_store.load_errors))
         return panel
@@ -587,6 +618,63 @@ class MainWindow(QMainWindow):
             if index >= 0:
                 self.macro_profile_combo.setCurrentIndex(index)
 
+    def _refresh_macro_library(self) -> None:
+        """Paint saved profiles as a grid of cards (name, size, Load/Delete)."""
+        if not hasattr(self, "macro_library_grid"):
+            return
+        grid = self.macro_library_grid
+        while grid.count():
+            item = grid.takeAt(0)
+            widget = item.widget()
+            if widget is not None:
+                widget.hide()
+                widget.setParent(None)
+                widget.deleteLater()
+        names = self.macro_store.list_names()
+        if not names:
+            empty = QLabel(
+                "(no saved macros yet — name yours and press Save profile)",
+                self.macro_library_container,
+            )
+            empty.setObjectName("sectionHint")
+            grid.addWidget(empty, 0, 0)
+            return
+        for index, name in enumerate(names):
+            macro = self.macro_store.get(name)
+            card = QFrame(self.macro_library_container, objectName="statCard")
+            card.setProperty("profileName", name)
+            card.setMinimumWidth(150)
+            card_layout = QVBoxLayout(card)
+            card_layout.setContentsMargins(10, 8, 10, 8)
+            card_layout.setSpacing(4)
+            title = QLabel(name, card, objectName="sectionLabel")
+            title.setWordWrap(True)
+            detail = QLabel(
+                f"{len(macro.steps)} steps · loops ×{macro.loops}", card, objectName="sectionHint"
+            )
+            card_layout.addWidget(title)
+            card_layout.addWidget(detail)
+            btn_row = QHBoxLayout()
+            load_btn = QPushButton("Load", card)
+            load_btn.setMinimumHeight(28)
+            load_btn.clicked.connect(lambda _checked=False, n=name: self._macro_load_named(n))
+            delete_btn = QPushButton("Delete", card)
+            delete_btn.setMinimumHeight(28)
+            delete_btn.clicked.connect(lambda _checked=False, n=name: self._macro_delete_named(n))
+            btn_row.addWidget(load_btn)
+            btn_row.addWidget(delete_btn)
+            card_layout.addLayout(btn_row)
+            grid.addWidget(card, index // 3, index % 3)
+        for col in range(3):
+            grid.setColumnStretch(col, 1)
+
+    def _macro_load_named(self, name: str) -> None:
+        self._macro_refresh_profiles(select_name=name)
+        self._macro_load_profile(name)
+
+    def _macro_delete_named(self, name: str) -> None:
+        self._macro_delete_profile(name)
+
     def _macro_save_profile(self) -> None:
         name = self.macro_name_edit.text().strip()
         if not name:
@@ -598,10 +686,11 @@ class MainWindow(QMainWindow):
         macro = Macro(name, steps=tuple(self._macro_steps), loops=self.macro_loops_spin.value())
         self.macro_store.save(macro)
         self._macro_refresh_profiles(select_name=name)
+        self._refresh_macro_library()
         self.macro_status_label.setText(f"Saved profile '{name}'.")
 
-    def _macro_load_profile(self) -> None:
-        name = self.macro_profile_combo.currentText()
+    def _macro_load_profile(self, profile_name: str | None = None) -> None:
+        name = profile_name or self.macro_profile_combo.currentText()
         macro = self.macro_store.get(name) if name else None
         if macro is None:
             self.macro_status_label.setText("No profile selected to load.")
@@ -614,10 +703,11 @@ class MainWindow(QMainWindow):
             f"Loaded profile '{macro.name}'. Press Run macro to play it."
         )
 
-    def _macro_delete_profile(self) -> None:
-        name = self.macro_profile_combo.currentText()
+    def _macro_delete_profile(self, profile_name: str | None = None) -> None:
+        name = profile_name or self.macro_profile_combo.currentText()
         if name and self.macro_store.delete(name):
             self._macro_refresh_profiles()
+            self._refresh_macro_library()
             self.macro_status_label.setText(f"Deleted profile '{name}'.")
         else:
             self.macro_status_label.setText("No profile selected to delete.")
