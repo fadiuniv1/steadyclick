@@ -15,6 +15,13 @@ from dataclasses import dataclass
 from enum import StrEnum
 
 from steadyclick.core.hotkeys import normalize_hotkey
+from steadyclick.core.pixels import (
+    MAX_PALETTE_COLORS,
+    ScreenFrame,
+    clamp_rgb,
+    clamp_tolerance,
+    find_matching_pixel,
+)
 from steadyclick.core.safety import HARD_MAX_DURATION_MS
 from steadyclick.core.state import MouseButton, StopReason
 
@@ -95,7 +102,55 @@ class MoveStep:
         return f"Move mouse to ({self.x}, {self.y})"
 
 
-MacroStep = ClickStep | KeyStep | DelayStep | MoveStep
+@dataclass(frozen=True, slots=True)
+class FindColorStep:
+    """Scan a screen region for any palette color; click the first match.
+
+    V1 semantics: first matching pixel in reading order. No match means
+    no click — `on_not_found="skip"` continues the macro, `"stop"` halts
+    it with `StopReason.PIXEL_NOT_FOUND`.
+    """
+
+    button: MouseButton = MouseButton.LEFT
+    region: tuple = (0, 0, 1, 1)
+    palette: tuple = ((255, 0, 0),)
+    tolerance: int = 0
+    on_not_found: str = "skip"
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "button", MouseButton.from_value(self.button))
+        try:
+            rx, ry, rw, rh = self.region
+        except Exception:
+            raise ValueError("FindColorStep region must be (x, y, width, height).") from None
+        object.__setattr__(
+            self,
+            "region",
+            (
+                _clamp_int(rx, 0, HARD_MAX_COORD, 0),
+                _clamp_int(ry, 0, HARD_MAX_COORD, 0),
+                _clamp_int(rw, 1, HARD_MAX_COORD, 1),
+                _clamp_int(rh, 1, HARD_MAX_COORD, 1),
+            ),
+        )
+        palette = tuple(clamp_rgb(c) for c in (self.palette or ()))[:MAX_PALETTE_COLORS]
+        if not palette:
+            raise ValueError("FindColorStep needs at least one palette color.")
+        object.__setattr__(self, "palette", palette)
+        object.__setattr__(self, "tolerance", clamp_tolerance(self.tolerance))
+        mode = str(self.on_not_found).lower()
+        if mode not in ("skip", "stop"):
+            raise ValueError(f"on_not_found must be 'skip' or 'stop', got {self.on_not_found!r}.")
+        object.__setattr__(self, "on_not_found", mode)
+
+    def describe(self) -> str:
+        x, y, w, h = self.region
+        return (
+            f"Find {len(self.palette)} color(s) in ({x},{y},{w}x{h}) -> click {self.button.value}"
+        )
+
+
+MacroStep = ClickStep | KeyStep | DelayStep | MoveStep | FindColorStep
 
 
 def step_to_dict(step) -> dict:
@@ -111,6 +166,16 @@ def step_to_dict(step) -> dict:
         return {"type": "delay", "ms": step.ms}
     if isinstance(step, MoveStep):
         return {"type": "move", "x": step.x, "y": step.y}
+    if isinstance(step, FindColorStep):
+        x, y, w, h = step.region
+        return {
+            "type": "find_color",
+            "button": step.button.value,
+            "region": {"x": x, "y": y, "width": w, "height": h},
+            "palette": [list(color) for color in step.palette],
+            "tolerance": step.tolerance,
+            "on_not_found": step.on_not_found,
+        }
     raise TypeError(f"Cannot serialize step: {step!r}")
 
 
@@ -133,6 +198,25 @@ def step_from_dict(data) -> MacroStep:
         return DelayStep(data.get("ms", 100))
     if kind == "move":
         return MoveStep(data.get("x", 0), data.get("y", 0))
+    if kind == "find_color":
+        region_data = data.get("region")
+        if not isinstance(region_data, dict):
+            raise ValueError("Find-color step needs a 'region' object.")
+        palette_data = data.get("palette")
+        if not isinstance(palette_data, (list, tuple)) or not palette_data:
+            raise ValueError("Find-color step needs a non-empty 'palette' list.")
+        return FindColorStep(
+            MouseButton.from_value(data.get("button")),
+            region=(
+                region_data.get("x", 0),
+                region_data.get("y", 0),
+                region_data.get("width", 1),
+                region_data.get("height", 1),
+            ),
+            palette=tuple(tuple(color) for color in palette_data),
+            tolerance=data.get("tolerance", 0),
+            on_not_found=str(data.get("on_not_found") or "skip"),
+        )
     raise ValueError(f"Unknown macro step type: {kind!r}")
 
 
@@ -189,9 +273,12 @@ class MacroRunner:
         keyboard,
         on_snapshot: Callable[[MacroSnapshot], None] | None = None,
         clock: Callable[[], float] = time.monotonic,
+        screen=None,
     ) -> None:
         self._mouse = mouse
         self._keyboard = keyboard
+        self._screen = screen
+        self._pending_stop_reason: StopReason | None = None
         self._on_snapshot = on_snapshot
         self._clock = clock
 
@@ -231,6 +318,30 @@ class MacroRunner:
         """Current mouse position (for the panel's From-cursor helper)."""
         return self._mouse.position()
 
+    def capture_region(self, region: tuple) -> ScreenFrame:
+        """Screenshot one region via the injected screen adapter (no clicking)."""
+        if self._screen is None:
+            raise RuntimeError("Screen capture is not available in this runner.")
+        return self._screen.capture(tuple(region))
+
+    def find_color_match(
+        self, region: tuple, palette: tuple, tolerance: int = 0
+    ) -> tuple[int, int] | None:
+        """Global logical coordinates of the first match, or None (never clicks)."""
+        frame = self.capture_region(region)
+        match = find_matching_pixel(frame, palette, tolerance)
+        if match is None:
+            return None
+        return self._global_match(frame, match)
+
+    @staticmethod
+    def _global_match(frame: ScreenFrame, match: tuple[int, int]) -> tuple[int, int]:
+        scale = frame.pixel_scale or 1.0
+        return (
+            frame.origin_x + int(round(match[0] / scale)),
+            frame.origin_y + int(round(match[1] / scale)),
+        )
+
     def _notify(self) -> None:
         if self._on_snapshot is not None:
             with suppress(Exception):
@@ -251,6 +362,7 @@ class MacroRunner:
             self._started_at = self._clock()
             self._elapsed_frozen_ms = 0
             self._last_error = None
+            self._pending_stop_reason = None
             self._stop_event = threading.Event()
             stop_event = self._stop_event
             self._thread = threading.Thread(
@@ -314,10 +426,32 @@ class MacroRunner:
             self._keyboard.tap(step.spec)
         elif isinstance(step, MoveStep):
             self._mouse.move(step.x, step.y)
+        elif isinstance(step, FindColorStep):
+            return self._execute_find_color(step, stop_event)
         elif isinstance(step, DelayStep):
             return not stop_event.wait(step.ms / 1000.0)
         else:
             raise TypeError(f"Unknown macro step: {step!r}")
+        return True
+
+    def _execute_find_color(self, step: FindColorStep, stop_event: threading.Event) -> bool:
+        if stop_event.is_set():
+            return False
+        frame = self.capture_region(step.region)  # may raise -> ERROR, no click
+        if stop_event.is_set():
+            return False  # panic landed during capture: match is stale, never click
+        match = find_matching_pixel(frame, step.palette, step.tolerance)
+        if match is None:
+            if step.on_not_found == "stop":
+                self._pending_stop_reason = StopReason.PIXEL_NOT_FOUND
+                return False
+            return True
+        if stop_event.is_set():
+            return False
+        global_x, global_y = self._global_match(frame, match)
+        self._last_button = step.button
+        self._mouse.move(global_x, global_y)
+        self._mouse.click(step.button)
         return True
 
     def _run(self, generation: int, macro: Macro, stop_event: threading.Event) -> None:
@@ -369,5 +503,9 @@ class MacroRunner:
                     self._state = MacroState.STOPPED
                     if reason is not StopReason.USER:
                         self._last_stop_reason = reason
+                    elif self._pending_stop_reason is not None and not stop_event.is_set():
+                        # Natural halt (e.g. find-color miss with on_not_found=stop);
+                        # a user/panic halt sets the event and wins instead.
+                        self._last_stop_reason = self._pending_stop_reason
             self._release_all()
             self._notify()

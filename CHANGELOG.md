@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.4.0
+
+- **Find-color pixel finder:** capture an object's colors with Pick
+  object, choose a scan box with Pick scan box (or the X/Y/W/H fields),
+  set a tolerance, and the macro clicks the first matching pixel. No
+  match means no click (skip the step, or stop the macro — your choice).
+  Test scan reports the match location without clicking anything.
+- Region picker overlay (drag a rectangle on screen; Esc cancels) and
+  clickable palette swatches for removing unwanted colors.
+- Edit-hotkeys shortcut next to the hotkey summary in Advanced.
+- Screenshots are never saved, logged, or stored in profiles — only the
+  extracted RGB palette is kept, locally in `macros.json`.
+- Plan: `docs/superpowers/plans/2026-12-11-find-color-gui-enhancement-plan.md`.
+
 ## 1.3.0
 
 - Fixed-position click steps: click at explicit X/Y coordinates (type

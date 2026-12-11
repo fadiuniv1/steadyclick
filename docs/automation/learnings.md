@@ -38,3 +38,22 @@ generalises.
 - `ctypes.wintypes` is not auto-loaded by `import ctypes` — caught by
   a live adapter smoke check, not by the fake-based tests. Keep
   smoke-checking real adapters when touching them.
+
+## 2026-12-11 — Manual runbook cycle 2: find-color pixel finder (1.4.0)
+
+- Shipped `FindColorStep`: capture object palette → scan selected box →
+  click first matching pixel (skip or stop when absent), plus region
+  picker overlay, palette swatches, Test scan (never clicks), and an
+  Edit-hotkeys shortcut. Recording still deferred (queue item 1).
+- Windows capture lesson: `QScreen.grabWindow(0)` misses layered
+  windows and its coordinate scaling is inconsistent — use GDI BitBlt
+  of the composited desktop on Windows (physical pixels), QScreen
+  elsewhere. Always smoke-check capture against a synthetic on-top
+  window; a window behind the terminal captures the terminal.
+- A stuck `gh release create` upload (46 MB, >30 min, near-zero CPU)
+  was killed and its empty draft deleted; the release was re-done as
+  the next version instead of retrying the same upload blindly. If an
+  upload stalls again, kill → upload to the draft → publish, per plan.
+- Palette capture includes background colors by design; the swatch
+  removal UI is the mitigation, and Test scan exists so users see the
+  first-match location before trusting a step.

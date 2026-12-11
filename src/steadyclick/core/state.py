@@ -36,6 +36,7 @@ class StopReason(StrEnum):
     LIMIT_CLICKS = "limit_clicks"
     LIMIT_DURATION = "limit_duration"
     TARGET_LOST = "target_lost"
+    PIXEL_NOT_FOUND = "pixel_not_found"
     ERROR = "error"
     SHUTDOWN = "shutdown"
 
@@ -47,6 +48,7 @@ STOP_REASON_LABELS = {
     StopReason.LIMIT_CLICKS: "Click limit reached",
     StopReason.LIMIT_DURATION: "Time limit reached",
     StopReason.TARGET_LOST: "Target window lost focus",
+    StopReason.PIXEL_NOT_FOUND: "Color not found",
     StopReason.ERROR: "Stopped after an error",
     StopReason.SHUTDOWN: "App shutting down",
 }

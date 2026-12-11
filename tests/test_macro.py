@@ -17,9 +17,11 @@ from steadyclick.core.state import MouseButton, StopReason
 
 @pytest.fixture
 def rig():
+    from fakes import FakeScreen
+
     mouse = FakeMouse()
     keyboard = FakeKeyboard()
-    runner = MacroRunner(mouse, keyboard)
+    runner = MacroRunner(mouse, keyboard, screen=FakeScreen(_find_frame()))
     yield runner, mouse, keyboard
     runner.shutdown()
 
@@ -195,6 +197,118 @@ def test_runner_current_position_click_does_not_move(rig):
     assert wait_until(lambda: runner.snapshot().state is MacroState.STOPPED)
     assert mouse.moves == []
     assert mouse.clicks == [MouseButton.LEFT]
+
+
+RED = (255, 0, 0)
+BLACK = (0, 0, 0)
+
+
+def _find_frame():
+    from steadyclick.core.pixels import ScreenFrame
+
+    # 3x2 frame at origin (100, 200); RED at local (2, 1)
+    pixels = (BLACK, BLACK, BLACK, BLACK, BLACK, RED)
+    return ScreenFrame(3, 2, pixels, origin_x=100, origin_y=200)
+
+
+def test_find_color_step_validation_and_clamping():
+    from steadyclick.core.macro import FindColorStep
+
+    with pytest.raises(ValueError):
+        FindColorStep(palette=())  # type: ignore[arg-type]
+    with pytest.raises(ValueError):
+        FindColorStep(on_not_found="explode")  # type: ignore[arg-type]
+    step = FindColorStep(
+        region=(-5, 10, 0, 999999),
+        palette=((300, -1, 12),),
+        tolerance=9999,
+    )
+    assert step.region == (0, 10, 1, 100_000)
+    assert step.palette == ((255, 0, 12),)
+    assert step.tolerance == 64
+
+
+def test_find_color_serialization_round_trip():
+    from steadyclick.core.macro import FindColorStep, step_from_dict, step_to_dict
+
+    step = FindColorStep(
+        button=MouseButton.RIGHT,
+        region=(100, 200, 30, 40),
+        palette=((255, 0, 0), (0, 255, 0)),
+        tolerance=7,
+        on_not_found="stop",
+    )
+    assert step_from_dict(step_to_dict(step)) == step
+
+
+def test_runner_find_color_clicks_match(rig):
+    from steadyclick.core.macro import FindColorStep
+
+    runner, mouse, _ = rig
+    runner._screen = _fake_screen(_find_frame())
+    step = FindColorStep(
+        button=MouseButton.RIGHT, region=(100, 200, 3, 2), palette=(RED,), tolerance=0
+    )
+    assert runner.start(Macro("find", steps=(step,)))
+    assert wait_until(lambda: runner.snapshot().state is MacroState.STOPPED)
+    assert mouse.events == [("move", 102, 201), ("click", MouseButton.RIGHT)]
+
+
+def test_runner_find_color_skip_and_stop_when_absent(rig):
+    from steadyclick.core.macro import FindColorStep
+
+    runner, mouse, _ = rig
+    runner._screen = _fake_screen(_find_frame())
+    skip_step = FindColorStep(region=(0, 0, 2, 2), palette=((1, 2, 3),))
+    assert runner.start(Macro("skip", steps=(skip_step, ClickStep())))
+    assert wait_until(lambda: runner.snapshot().state is MacroState.STOPPED)
+    assert mouse.clicks == [MouseButton.LEFT]  # only the plain click ran
+
+    stop_step = FindColorStep(region=(0, 0, 2, 2), palette=((1, 2, 3),), on_not_found="stop")
+    assert runner.start(Macro("halt", steps=(stop_step, ClickStep())))
+    assert wait_until(lambda: runner.snapshot().state is MacroState.STOPPED)
+    assert runner.snapshot().last_stop_reason is StopReason.PIXEL_NOT_FOUND
+    assert mouse.clicks == [MouseButton.LEFT]  # unchanged: halted before click step
+
+
+def test_runner_find_color_panic_during_capture_never_clicks(rig):
+    from steadyclick.core.macro import FindColorStep
+
+    runner, mouse, _ = rig
+    screen = _fake_screen(_find_frame(), on_capture=runner.panic_stop)
+    runner._screen = screen
+    step = FindColorStep(region=(100, 200, 3, 2), palette=(RED,))
+    assert runner.start(Macro("panic", steps=(step,)))
+    assert wait_until(lambda: runner.snapshot().state is MacroState.STOPPED)
+    assert mouse.clicks == []
+
+
+def test_runner_find_color_without_screen_fails_safely(rig):
+    from steadyclick.core.macro import FindColorStep
+
+    runner, mouse, _ = rig
+    runner._screen = None
+    step = FindColorStep(region=(0, 0, 2, 2), palette=(RED,))
+    assert runner.start(Macro("noscreen", steps=(step,)))
+    assert wait_until(lambda: runner.snapshot().state is MacroState.ERROR)
+    assert mouse.clicks == []
+
+
+def test_runner_find_color_match_helpers_do_not_click(rig):
+    runner, mouse, _ = rig
+    runner._screen = _fake_screen(_find_frame())
+    frame = runner.capture_region((100, 200, 3, 2))
+    assert frame.width == 3
+    match = runner.find_color_match((100, 200, 3, 2), (RED,), 0)
+    assert match == (102, 201)
+    assert runner.find_color_match((100, 200, 3, 2), ((1, 2, 3),), 0) is None
+    assert mouse.clicks == [] and mouse.moves == []
+
+
+def _fake_screen(frame, on_capture=None):
+    from fakes import FakeScreen
+
+    return FakeScreen(frame, on_capture=on_capture)
 
 
 def test_macro_from_dict_rejects_garbage():

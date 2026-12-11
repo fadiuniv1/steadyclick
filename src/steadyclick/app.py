@@ -21,6 +21,7 @@ from steadyclick.core.macro import MacroRunner
 from steadyclick.core.mouse import create_mouse
 from steadyclick.core.profiles import MacroStore
 from steadyclick.core.safety import STEP_MS
+from steadyclick.core.screen import QtScreenCapture
 from steadyclick.core.state import ClickerSnapshot
 from steadyclick.platform.windows import foreground_window, is_foreground
 from steadyclick.ui.main_window import MainWindow
@@ -63,6 +64,7 @@ class SteadyClickApp(QObject):
         mouse=None,
         keyboard=None,
         macro_store=None,
+        screen=None,
         hotkey_factory=None,
         parent=None,
     ) -> None:
@@ -76,7 +78,9 @@ class SteadyClickApp(QObject):
 
         mouse_adapter = mouse or create_mouse()
         self.clicker = Clicker(mouse_adapter, on_snapshot=self.bridge.snapshot.emit)
-        self.macro_runner = MacroRunner(mouse_adapter, keyboard or create_keyboard())
+        self.macro_runner = MacroRunner(
+            mouse_adapter, keyboard or create_keyboard(), screen=screen or QtScreenCapture()
+        )
         if macro_store is None and config_path is not None:
             macro_store = MacroStore(config_path.parent / "macros.json")
         self.window = MainWindow(

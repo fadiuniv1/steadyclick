@@ -401,6 +401,93 @@ def test_macro_list_supports_drag_reorder(rig, qtbot):
     )
 
 
+def _red_frame():
+    from steadyclick.core.pixels import ScreenFrame
+
+    black = (0, 0, 0)
+    red = (255, 0, 0)
+    return ScreenFrame(3, 2, (black, black, black, black, black, red), origin_x=100, origin_y=200)
+
+
+def _capture_palette_via_stubbed_picker(window):
+    from fakes import FakeScreen
+
+    window.macro_runner._screen = FakeScreen(_red_frame())
+    window._pick_region = lambda: (0, 0, 3, 2)
+    window.macro_pick_object.click()
+
+
+def test_find_color_capture_add_and_test_scan(rig, qtbot):
+    from steadyclick.core.macro import FindColorStep
+
+    mouse, _, window = rig
+    window.advanced_section.set_expanded(True)
+    _capture_palette_via_stubbed_picker(window)
+    assert (255, 0, 0) in [tuple(c) for c in window._find_palette]
+    assert mouse.count == 0  # capturing never clicks
+    # Palette also captured the black background; remove it like a user would
+    # (swatch removal), so the scan below targets the red object pixel.
+    black_index = window._find_palette.index((0, 0, 0))
+    window._macro_remove_palette_color(black_index)
+
+    window.macro_find_x_spin.setValue(100)
+    window.macro_find_y_spin.setValue(200)
+    window.macro_find_w_spin.setValue(3)
+    window.macro_find_h_spin.setValue(2)
+    window.macro_add_find_click.click()
+    steps = window.macro_steps()
+    assert len(steps) == 1 and isinstance(steps[0], FindColorStep)
+    assert steps[0].region == (100, 200, 3, 2)
+    assert (255, 0, 0) in steps[0].palette
+
+    window.macro_test_scan.click()
+    text = window.macro_status_label.text()
+    assert "102" in text and "201" in text
+    assert mouse.count == 0  # test scan never clicks
+
+
+def test_find_color_add_without_palette_rejected(rig, qtbot):
+    mouse, _, window = rig
+    window.advanced_section.set_expanded(True)
+    window.macro_add_find_click.click()
+    assert window.macro_steps() == ()
+    assert window.macro_status_label.text() != ""
+    assert mouse.count == 0
+
+
+def test_find_color_edit_round_trip(rig, qtbot):
+    _, _, window = rig
+    window.advanced_section.set_expanded(True)
+    _capture_palette_via_stubbed_picker(window)
+    window.macro_find_x_spin.setValue(100)
+    window.macro_find_y_spin.setValue(200)
+    window.macro_find_w_spin.setValue(3)
+    window.macro_find_h_spin.setValue(2)
+    window.macro_add_find_click.click()
+
+    window.macro_step_list.setCurrentRow(0)
+    QApplication.instance().processEvents()
+    assert window.macro_find_x_spin.value() == 100
+    window.macro_find_x_spin.setValue(50)
+    window.macro_tolerance_spin.setValue(20)
+    window.macro_not_found_combo.setCurrentIndex(window.macro_not_found_combo.findData("stop"))
+    assert window.macro_apply_edit.isEnabled()
+    window.macro_apply_edit.click()
+    step = window.macro_steps()[0]
+    assert step.region == (50, 200, 3, 2)
+    assert step.tolerance == 20
+    assert step.on_not_found == "stop"
+    assert (255, 0, 0) in step.palette  # palette preserved
+
+
+def test_edit_hotkeys_button_emits_settings(rig, qtbot):
+    _, _, window = rig
+    seen = []
+    window.settings_requested.connect(lambda: seen.append(True))
+    window.edit_hotkeys_button.click()
+    assert seen == [True]
+
+
 def test_macro_profile_empty_name_rejected(rig, qtbot):
     _, _, window = rig
     window.advanced_section.set_expanded(True)

@@ -98,6 +98,18 @@ Under **Advanced → Macro steps** you can build a short sequence:
 - **Apply edit** — edit the selected step in place: set a delay step's
   milliseconds with the edit spin box, or change a click step's button
   with the mouse-button radios above.
+- **Find-color click (pixel finder)** — **Pick object colors** captures
+  a palette (up to 64 colors) from a rectangle you drag over an object;
+  click a palette swatch to remove a color (e.g. background). **Pick
+  scan box** (or the X/Y/W/H fields) chooses where to search. When the
+  step runs, the first pixel in the box matching any palette color
+  (within the tolerance, 0 = exact) is clicked with the selected button.
+  No match means no click: either skip the step or stop the macro.
+  **Test scan** reports the match location without clicking anything.
+  Screenshots are never saved or logged — only the RGB palette is kept,
+  locally in your profile file. Note this matches *any* palette color,
+  so remove background colors you don't want to trigger on; whole-object
+  template matching is roadmap work.
 - **Repeat** — runs the whole sequence 1–1000 times (hard cap).
 - **Run macro / Stop macro** — explicit start only; errors, panic, and
   app shutdown always halt it and release pressed inputs.
@@ -109,8 +121,8 @@ Loading a profile fills the editor — nothing runs until you press
 **Run macro**. Corrupt profile entries are skipped with a message.
 
 Planned next (see the plans in `docs/superpowers/plans/`): recording steps
-from live input (with its own privacy safeguards), fixed-position click
-steps, and key chords/hold steps.
+from live input (with its own privacy safeguards), whole-object template
+matching, and key chords/hold steps.
 
 ## Command line
 

@@ -64,6 +64,26 @@ class FakeMouse:
             return len(self.clicks)
 
 
+class FakeScreen:
+    """Returns a configured frame; records every requested region."""
+
+    def __init__(self, frame=None, fail: bool = False, on_capture=None):
+        from steadyclick.core.pixels import ScreenFrame
+
+        self.frame = frame if frame is not None else ScreenFrame(0, 0, ())
+        self.fail = fail
+        self.on_capture = on_capture  # optional hook invoked mid-capture
+        self.regions: list[tuple] = []
+
+    def capture(self, region):
+        self.regions.append(tuple(region))
+        if self.on_capture is not None:
+            self.on_capture()
+        if self.fail:
+            raise RuntimeError("synthetic capture failure")
+        return self.frame
+
+
 def wait_until(predicate, timeout: float = 3.0, step: float = 0.005) -> bool:
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
