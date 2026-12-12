@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.15.0
+
+- **Image matching phase 2:** multi-scale search (75% / 100% / 150%
+  template sizes) and an optional grayscale mode for image steps.
+  Test scan reports the winning scale. Existing profiles without the
+  new keys load as single-scale color matching.
+- Solid-color templates score identically at every scale; use
+  patterned templates (the picker captures real crops) when scale
+  discrimination matters.
+- Overnight plan Task 7 of 12.
+
 ## 1.14.0
 
 - **Library organization:** saved macros gain folders, favorites

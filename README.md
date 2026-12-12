@@ -169,8 +169,10 @@ Step types:
   step searches its scan box for that image (similarity threshold,
   default 90%; match rectangle and score shown by Test scan). It clicks
   the match center (or top-left / a custom offset); below threshold it
-  skips or stops and never clicks. Templates are stored as small PNGs
-  in a local per-user `templates/` folder — never synced or logged.
+  skips or stops and never clicks. Optional **multi-scale** search tries
+  the template at 75%/100%/150% (Test scan reports the winning scale),
+  and **grayscale** matching ignores hue. Templates are stored as small
+  PNGs in a local per-user `templates/` folder — never synced or logged.
 - **Delay** — waits the chosen milliseconds (interruptible).
 - **Key** — presses a key or combination (e.g. `Ctrl+Shift+Q`).
 - **Move** — moves the mouse without clicking.

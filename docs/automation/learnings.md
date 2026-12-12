@@ -214,6 +214,23 @@ generalises.
 - Automation improvement: none needed beyond the plan correction.
   Next task: Task 7, image picker phase 2 (multi-scale + grayscale).
 
+## 2026-12-12 overnight run 7: image multi-scale + grayscale (1.15.0)
+
+- Shipped multi-scale template search (0.75×/1×/1.5×, closest-to-1.0
+  wins ties) and grayscale scoring in `core/imaging.py`, wired through
+  `ImageMatchStep.scale_mode/grayscale` (backward-compatible
+  serialization) and Builder image-mode controls with scale reported
+  in Test scan.
+- Test-design lesson: solid-color templates are scale-ambiguous (a
+  24×16 red template scores 1.0 inside a 36×24 red rect at 1.0×);
+  scale tests now use patterned templates with corner markers.
+- Patch-anchor lesson: near-identical dataclass field blocks
+  (FindColorStep vs ImageMatchStep) make blind first-match replaces
+  land on the wrong class — anchor patch text with class-unique
+  context (the region error message) verified by grep after applying.
+- Automation improvement: none needed. Next task: Task 8, recording
+  design doc only (no shipped recording code).
+
 ## 2026-12-12 overnight run 4: section chapters (1.12.0)
 
 - Shipped `SectionStep`: non-executing chapter headers (skipped by the

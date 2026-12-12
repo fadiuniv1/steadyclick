@@ -432,6 +432,53 @@ def test_runner_image_below_threshold_skips_and_stop_halts():
         runner.shutdown()
 
 
+def test_image_match_step_scale_mode_and_grayscale():
+    from steadyclick.core.macro import ImageMatchStep, step_from_dict, step_to_dict
+
+    with pytest.raises(ValueError):
+        ImageMatchStep(template="x.png", scale_mode="all")  # type: ignore[arg-type]
+    step = ImageMatchStep(template="red.png", scale_mode="multi", grayscale=True, threshold=0.8)
+    assert step_from_dict(step_to_dict(step)) == step
+    legacy = step_from_dict(
+        {
+            "type": "image",
+            "template": "red.png",
+            "region": {"x": 0, "y": 0, "width": 10, "height": 10},
+        }
+    )
+    assert legacy.scale_mode == "single" and legacy.grayscale is False
+
+
+def test_runner_image_multi_scale_clicks_scaled_center():
+    from steadyclick.core.imaging import _resample
+    from steadyclick.core.macro import ImageMatchStep
+    from steadyclick.core.pixels import ScreenFrame
+
+    red = (220, 30, 40)
+    tpix = [red] * (24 * 16)
+    for cx, cy in ((0, 0), (23, 0), (0, 15), (23, 15)):
+        tpix[cy * 24 + cx] = (255, 255, 255)
+    tpix[8 * 24 + 12] = (0, 0, 0)
+    template = ScreenFrame(24, 16, tuple(tpix))
+    scaled = _resample(template, 36, 24)
+    pixels = [(0, 0, 0)] * (60 * 36)
+    for yy in range(24):
+        for xx in range(36):
+            pixels[(8 + yy) * 60 + (10 + xx)] = scaled.pixels[yy * 36 + xx]
+    frame = ScreenFrame(60, 36, tuple(pixels), origin_x=400, origin_y=300)
+    runner, mouse = _image_rig(frame, template)
+    try:
+        step = ImageMatchStep(
+            region=(400, 300, 60, 36), template="t.png", threshold=0.99, scale_mode="multi"
+        )
+        assert runner.start(Macro("scaled", steps=(step,)))
+        assert wait_until(lambda: runner.snapshot().state is MacroState.STOPPED)
+        # 36x24 match at local (10,8): center local (28,20) -> global (428, 320).
+        assert mouse.events == [("move", 428, 320), ("click", MouseButton.LEFT)]
+    finally:
+        runner.shutdown()
+
+
 def test_runner_image_missing_template_fails_safely():
     from steadyclick.core.macro import ImageMatchStep
 

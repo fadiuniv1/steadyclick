@@ -23,6 +23,7 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import (
     QAbstractItemView,
+    QCheckBox,
     QComboBox,
     QDialog,
     QDialogButtonBox,
@@ -600,6 +601,21 @@ class MacroBuilderDialog(QDialog):
         thresh_row.addWidget(self.find_offset_y_spin)
         thresh_row.addStretch(1)
         image_layout.addLayout(thresh_row)
+        scale_row = QHBoxLayout()
+        scale_row.addWidget(QLabel("Scales:", self))
+        self.find_scale_combo = QComboBox(self, objectName="builderFindScale")
+        self.find_scale_combo.addItem("Single (100%)", "single")
+        self.find_scale_combo.addItem("Multi (75/100/150%)", "multi")
+        self.find_scale_combo.setMinimumHeight(32)
+        self.find_scale_combo.currentIndexChanged.connect(lambda *_a: self._apply_inspector())
+        scale_row.addWidget(self.find_scale_combo)
+        self.find_grayscale_check = QCheckBox(
+            "Grayscale match", self, objectName="builderFindGrayscale"
+        )
+        self.find_grayscale_check.toggled.connect(lambda *_a: self._apply_inspector())
+        scale_row.addWidget(self.find_grayscale_check)
+        scale_row.addStretch(1)
+        image_layout.addLayout(scale_row)
         layout.addWidget(self.find_image_group)
 
         row = QHBoxLayout()
@@ -1081,6 +1097,8 @@ class MacroBuilderDialog(QDialog):
         self._set_combo(self.find_button_combo, step.button.value)
         self._set_combo(self.find_not_found_combo, step.on_not_found)
         self._set_combo(self.find_click_at_combo, step.click_at)
+        self._set_combo(self.find_scale_combo, step.scale_mode)
+        self.find_grayscale_check.setChecked(step.grayscale)
         self.find_offset_x_spin.setValue(step.offset_x)
         self.find_offset_y_spin.setValue(step.offset_y)
         self._update_offset_enabled()
@@ -1143,6 +1161,8 @@ class MacroBuilderDialog(QDialog):
                 offset_x=self.find_offset_x_spin.value(),
                 offset_y=self.find_offset_y_spin.value(),
                 on_not_found=str(self.find_not_found_combo.currentData()),
+                scale_mode=str(self.find_scale_combo.currentData()),
+                grayscale=self.find_grayscale_check.isChecked(),
             )
             self._image_dirty = False
             self._update_list_item(index)
@@ -1317,7 +1337,14 @@ class MacroBuilderDialog(QDialog):
             return
         threshold = self.find_threshold_spin.value() / 100.0
         try:
-            frame, best = self._runner.template_search(self._find_region(), template_name)
+            frame, best = self._runner.template_search(
+                self._find_region(),
+                template_name,
+                scales=(0.75, 1.0, 1.5)
+                if str(self.find_scale_combo.currentData()) == "multi"
+                else (1.0,),
+                grayscale=self.find_grayscale_check.isChecked(),
+            )
         except Exception as exc:
             self.status_label.setText(f"Test scan failed: {exc}")
             return
@@ -1353,9 +1380,10 @@ class MacroBuilderDialog(QDialog):
             frame.origin_y + int(round(local[1] / scale)),
         )
         self._refresh_canvas()
+        scale_note = f" (scale ×{best.scale:g})" if best.scale != 1.0 else ""
         self.status_label.setText(
             f"Match found at ({self._find_match[0]}, {self._find_match[1]}) "
-            f"({best.score:.0%}) — nothing was clicked."
+            f"({best.score:.0%}{scale_note}) — nothing was clicked."
         )
 
     def _refresh_find_swatches(self) -> None:

@@ -518,6 +518,30 @@ def test_image_selection_loads_controls(qtbot, tmp_path):
     assert "template-x.png" in dialog.find_template_label.text()
 
 
+def test_image_scale_and_grayscale_controls_round_trip(qtbot, tmp_path):
+    from steadyclick.core.macro import ImageMatchStep
+
+    step = ImageMatchStep(
+        region=(10, 20, 30, 40),
+        template="template-x.png",
+        threshold=0.85,
+        click_at="center",
+        scale_mode="multi",
+        grayscale=True,
+    )
+    dialog, _runner, _mouse = _find_dialog(qtbot, tmp_path, _image_frame(), steps=[step])
+    _select(dialog, 0)
+    assert dialog.find_scale_combo.currentData() == "multi"
+    assert dialog.find_grayscale_check.isChecked() is True
+
+    dialog.find_scale_combo.setCurrentIndex(dialog.find_scale_combo.findData("single"))
+    dialog.find_grayscale_check.setChecked(False)
+    updated = dialog.result_steps()[0]
+    assert updated.scale_mode == "single"
+    assert updated.grayscale is False
+    assert updated.template == "template-x.png"
+
+
 def test_find_selection_loads_controls(qtbot, tmp_path):
     step = FindColorStep(region=(50, 60, 70, 80), palette=(RED,), tolerance=9, on_not_found="stop")
     dialog, _runner, _mouse = _find_dialog(qtbot, tmp_path, _red_frame(), steps=[step])

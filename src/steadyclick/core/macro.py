@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 
 from steadyclick.core.hotkeys import normalize_hotkey
-from steadyclick.core.imaging import MatchResult, best_template_match
+from steadyclick.core.imaging import MULTI_SCALES, MatchResult, best_template_match
 from steadyclick.core.pixels import (
     MAX_PALETTE_COLORS,
     ScreenFrame,
@@ -168,9 +168,16 @@ class ImageMatchStep:
     offset_x: int = 0
     offset_y: int = 0
     on_not_found: str = "skip"
+    scale_mode: str = "single"
+    grayscale: bool = False
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "button", MouseButton.from_value(self.button))
+        scale_mode = str(self.scale_mode).lower()
+        if scale_mode not in ("single", "multi"):
+            raise ValueError(f"scale_mode must be 'single' or 'multi', got {self.scale_mode!r}.")
+        object.__setattr__(self, "scale_mode", scale_mode)
+        object.__setattr__(self, "grayscale", bool(self.grayscale))
         try:
             rx, ry, rw, rh = self.region
         except Exception:
@@ -279,6 +286,8 @@ def step_to_dict(step) -> dict:
             "offset_x": step.offset_x,
             "offset_y": step.offset_y,
             "on_not_found": step.on_not_found,
+            "scale_mode": step.scale_mode,
+            "grayscale": step.grayscale,
         }
     raise TypeError(f"Cannot serialize step: {step!r}")
 
@@ -341,6 +350,8 @@ def step_from_dict(data) -> MacroStep:
             offset_x=data.get("offset_x", 0),
             offset_y=data.get("offset_y", 0),
             on_not_found=str(data.get("on_not_found") or "skip"),
+            scale_mode=str(data.get("scale_mode") or "single"),
+            grayscale=bool(data.get("grayscale", False)),
         )
     raise ValueError(f"Unknown macro step type: {kind!r}")
 
@@ -483,12 +494,16 @@ class MacroRunner:
         return load_image_frame(base / Path(str(name)).name)
 
     def template_search(
-        self, region: tuple, template_name: str
+        self,
+        region: tuple,
+        template_name: str,
+        scales: tuple[float, ...] = (1.0,),
+        grayscale: bool = False,
     ) -> tuple[ScreenFrame, MatchResult | None]:
         """Capture `region` and find the best template match (never clicks)."""
         frame = self.capture_region(region)
         template = self.load_template(template_name)
-        return frame, best_template_match(frame, template)
+        return frame, best_template_match(frame, template, scales=scales, grayscale=grayscale)
 
     @staticmethod
     def _global_match(frame: ScreenFrame, match: tuple[int, int]) -> tuple[int, int]:
@@ -630,7 +645,12 @@ class MacroRunner:
         template = self.load_template(step.template)  # may raise -> ERROR, no click
         if stop_event.is_set():
             return False
-        best = best_template_match(frame, template)
+        best = best_template_match(
+            frame,
+            template,
+            scales=MULTI_SCALES if step.scale_mode == "multi" else (1.0,),
+            grayscale=step.grayscale,
+        )
         if best is None or best.score < step.threshold:
             if step.on_not_found == "stop":
                 self._pending_stop_reason = StopReason.TEMPLATE_NOT_FOUND
