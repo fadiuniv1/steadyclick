@@ -11,6 +11,7 @@ from steadyclick.core.state import MouseButton
 class FakeKeyboard:
     def __init__(self, fail: bool = False) -> None:
         self.taps: list[str] = []
+        self.events: list[tuple[str, str]] = []
         self.released_all = 0
         self.fail = fail
 
@@ -18,6 +19,14 @@ class FakeKeyboard:
         if self.fail:
             raise RuntimeError("synthetic keyboard failure")
         self.taps.append(spec)
+
+    def press(self, spec: str) -> None:
+        if self.fail:
+            raise RuntimeError("synthetic keyboard failure")
+        self.events.append(("press", spec))
+
+    def release(self, spec: str) -> None:
+        self.events.append(("release", spec))
 
     def release_all(self) -> None:
         self.released_all += 1

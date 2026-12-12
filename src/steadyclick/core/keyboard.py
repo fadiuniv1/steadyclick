@@ -10,6 +10,8 @@ from steadyclick.core.hotkeys import human_to_pynput, normalize_hotkey
 
 class Keyboard(Protocol):
     def tap(self, spec: str) -> None: ...
+    def press(self, spec: str) -> None: ...
+    def release(self, spec: str) -> None: ...
     def release_all(self) -> None: ...
 
 
@@ -34,20 +36,40 @@ class PynputKeyboard:
             return getattr(self._key_ns, name)
         return token
 
-    def tap(self, spec: str) -> None:
+    def _parts(self, spec: str):
         canonical = normalize_hotkey(spec)
         parts = human_to_pynput(canonical).split("+")
         modifiers = [self._resolve(p) for p in parts[:-1] if p in _MODIFIERS]
         key = self._resolve(parts[-1])
+        return modifiers, key
+
+    def press(self, spec: str) -> None:
+        modifiers, key = self._parts(spec)
         controller = self._controller
-        for modifier in modifiers:
-            controller.press(modifier)
+        pressed: list = []
         try:
+            for modifier in modifiers:
+                controller.press(modifier)
+                pressed.append(modifier)
             controller.press(key)
+        except Exception:
+            for item in reversed(pressed):
+                with suppress(Exception):
+                    controller.release(item)
+            raise
+
+    def release(self, spec: str) -> None:
+        modifiers, key = self._parts(spec)
+        controller = self._controller
+        with suppress(Exception):
             controller.release(key)
-        finally:
-            for modifier in reversed(modifiers):
+        for modifier in reversed(modifiers):
+            with suppress(Exception):
                 controller.release(modifier)
+
+    def tap(self, spec: str) -> None:
+        self.press(spec)
+        self.release(spec)
 
     def release_all(self) -> None:
         # Best effort: releasing every modifier/key we might hold.

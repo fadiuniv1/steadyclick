@@ -80,6 +80,23 @@ class KeyStep:
 
 
 @dataclass(frozen=True, slots=True)
+class ChordStep:
+    """Press a key/chord, optionally hold it, then release."""
+
+    spec: str = "Enter"
+    hold_ms: int = 0
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "spec", normalize_hotkey(str(self.spec)))
+        object.__setattr__(self, "hold_ms", _clamp_int(self.hold_ms, 0, HARD_MAX_DELAY_MS, 0))
+
+    def describe(self) -> str:
+        if self.hold_ms:
+            return f"Hold {self.spec} for {self.hold_ms} ms"
+        return f"Press chord {self.spec}"
+
+
+@dataclass(frozen=True, slots=True)
 class DelayStep:
     ms: int = 100
 
@@ -245,7 +262,14 @@ class SectionStep:
 
 
 MacroStep = (
-    ClickStep | KeyStep | DelayStep | MoveStep | FindColorStep | ImageMatchStep | SectionStep
+    ClickStep
+    | KeyStep
+    | ChordStep
+    | DelayStep
+    | MoveStep
+    | FindColorStep
+    | ImageMatchStep
+    | SectionStep
 )
 
 
@@ -258,6 +282,8 @@ def step_to_dict(step) -> dict:
         return data
     if isinstance(step, KeyStep):
         return {"type": "key", "spec": step.spec}
+    if isinstance(step, ChordStep):
+        return {"type": "chord", "spec": step.spec, "hold_ms": step.hold_ms}
     if isinstance(step, DelayStep):
         return {"type": "delay", "ms": step.ms}
     if isinstance(step, MoveStep):
@@ -307,6 +333,11 @@ def step_from_dict(data) -> MacroStep:
         if not isinstance(spec, str) or not spec.strip():
             raise ValueError("Key step needs a non-empty 'spec'.")
         return KeyStep(spec)  # ValueError propagates for invalid specs
+    if kind == "chord":
+        spec = data.get("spec")
+        if not isinstance(spec, str) or not spec.strip():
+            raise ValueError("Chord step needs a non-empty 'spec'.")
+        return ChordStep(spec, hold_ms=data.get("hold_ms", 0))
     if kind == "delay":
         return DelayStep(data.get("ms", 100))
     if kind == "move":
@@ -600,6 +631,8 @@ class MacroRunner:
             if self._dry_run:
                 return True
             self._keyboard.tap(step.spec)
+        elif isinstance(step, ChordStep):
+            return self._execute_chord(step, stop_event)
         elif isinstance(step, MoveStep):
             if self._dry_run:
                 return True
@@ -613,6 +646,16 @@ class MacroRunner:
         else:
             raise TypeError(f"Unknown macro step: {step!r}")
         return True
+
+    def _execute_chord(self, step: ChordStep, stop_event: threading.Event) -> bool:
+        if self._dry_run:
+            return True
+        self._keyboard.press(step.spec)
+        try:
+            # Stopped mid-hold returns False; the finally still releases.
+            return not step.hold_ms or not stop_event.wait(step.hold_ms / 1000.0)
+        finally:
+            self._keyboard.release(step.spec)
 
     def _execute_find_color(self, step: FindColorStep, stop_event: threading.Event) -> bool:
         if stop_event.is_set():

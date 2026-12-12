@@ -535,6 +535,48 @@ def test_sections_only_macro_refuses_to_start(rig):
     assert mouse.count == 0
 
 
+def test_chord_step_round_trip_and_validation():
+    from steadyclick.core.macro import ChordStep, step_from_dict, step_to_dict
+
+    step = ChordStep("ctrl+shift+q", hold_ms=250)
+    assert step.spec == "Ctrl+Shift+Q"
+    assert step_from_dict(step_to_dict(step)) == step
+    assert ChordStep("a", hold_ms=999999).hold_ms == 60_000
+    assert ChordStep("a", hold_ms=-5).hold_ms == 0
+    with pytest.raises(ValueError):
+        ChordStep("BananaKey")
+    legacy = step_from_dict({"type": "chord", "spec": "Enter"})
+    assert legacy.hold_ms == 0
+
+
+def test_runner_chord_tap_order_and_hold_panic_release(rig):
+    from steadyclick.core.macro import ChordStep
+
+    runner, _mouse, keyboard = rig
+    assert runner.start(Macro("chord", steps=(ChordStep("Ctrl+Shift+Q"),)))
+    assert wait_until(lambda: runner.snapshot().state is MacroState.STOPPED)
+    assert keyboard.events == [("press", "Ctrl+Shift+Q"), ("release", "Ctrl+Shift+Q")]
+
+    assert runner.start(Macro("hold", steps=(ChordStep("Space", hold_ms=5000), ClickStep())))
+    import time
+
+    time.sleep(0.15)
+    runner.panic_stop()
+    assert keyboard.events[-2:] == [("press", "Space"), ("release", "Space")]
+    assert runner.snapshot().steps_done == 0
+    assert runner.snapshot().last_stop_reason is StopReason.PANIC
+
+
+def test_runner_chord_dry_run_suppresses(rig):
+    from steadyclick.core.macro import ChordStep
+
+    runner, _mouse, keyboard = rig
+    assert runner.start(Macro("dry", steps=(ChordStep("Enter", hold_ms=10),)), dry_run=True)
+    assert wait_until(lambda: runner.snapshot().state is MacroState.STOPPED)
+    assert keyboard.events == []
+    assert runner.snapshot().steps_done == 1
+
+
 def test_macro_from_dict_rejects_garbage():
     from steadyclick.core.macro import step_from_dict
 

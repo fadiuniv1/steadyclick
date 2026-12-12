@@ -44,6 +44,7 @@ from PySide6.QtWidgets import (
 
 from steadyclick.core.keyboard import create_keyboard
 from steadyclick.core.macro import (
+    ChordStep,
     ClickStep,
     DelayStep,
     FindColorStep,
@@ -69,6 +70,8 @@ BUTTONS = (
 
 
 def step_icon(step) -> str:
+    if isinstance(step, ChordStep):
+        return "🔗"
     if isinstance(step, SectionStep):
         return "📁"
     if isinstance(step, ImageMatchStep):
@@ -407,10 +410,12 @@ class MacroBuilderDialog(QDialog):
         self.add_move_button.clicked.connect(lambda: self._gallery_add(MoveStep()))
         self.add_section_button = self._small_button("📁 Section", "builderAddSection")
         self.add_section_button.clicked.connect(self._add_section_step)
+        self.add_chord_button = self._small_button("🔗 Chord", "builderAddChord")
+        self.add_chord_button.clicked.connect(lambda: self._gallery_add(ChordStep()))
         gallery = [
             (self.add_click_button, self.add_fixed_button, self.add_find_button),
             (self.add_delay_button, self.add_key_button, self.add_move_button),
-            (self.add_section_button,),
+            (self.add_section_button, self.add_chord_button),
         ]
         for row in gallery:
             grow = QHBoxLayout()
@@ -518,6 +523,12 @@ class MacroBuilderDialog(QDialog):
         row.addWidget(QLabel("Key:", self))
         row.addWidget(self.key_edit, 1)
         layout.addLayout(row)
+        hold_row = QHBoxLayout()
+        hold_row.addWidget(QLabel("Hold:", self))
+        self.chord_hold_spin = self._spin("builderChordHold", 0, 60_000, 0, " ms")
+        hold_row.addWidget(self.chord_hold_spin)
+        hold_row.addStretch(1)
+        layout.addLayout(hold_row)
         layout.addStretch(1)
         return page
 
@@ -932,7 +943,7 @@ class MacroBuilderDialog(QDialog):
             return 2
         if isinstance(step, DelayStep):
             return 3
-        if isinstance(step, KeyStep):
+        if isinstance(step, (KeyStep, ChordStep)):
             return 4
         if isinstance(step, MoveStep):
             return 5
@@ -966,8 +977,12 @@ class MacroBuilderDialog(QDialog):
                 self._load_find_controls(step)
             elif isinstance(step, DelayStep):
                 self.delay_spin.setValue(step.ms)
+            elif isinstance(step, ChordStep):
+                self.key_edit.setText(step.spec)
+                self.chord_hold_spin.setValue(step.hold_ms)
             elif isinstance(step, KeyStep):
                 self.key_edit.setText(step.spec)
+                self.chord_hold_spin.setValue(0)
             elif isinstance(step, MoveStep):
                 self.move_x_spin.setValue(step.x)
                 self.move_y_spin.setValue(step.y)
@@ -1016,11 +1031,16 @@ class MacroBuilderDialog(QDialog):
                 return  # find apply refreshes list itself on palette changes
             elif page == 3 and isinstance(step, DelayStep):
                 self._steps[index] = replace(step, ms=self.delay_spin.value())
-            elif page == 4 and isinstance(step, KeyStep):
+            elif page == 4 and isinstance(step, (KeyStep, ChordStep)):
                 from steadyclick.core.hotkeys import normalize_hotkey
 
                 spec = normalize_hotkey(self.key_edit.text().strip())
-                self._steps[index] = replace(step, spec=spec)
+                if isinstance(step, ChordStep):
+                    self._steps[index] = replace(
+                        step, spec=spec, hold_ms=self.chord_hold_spin.value()
+                    )
+                else:
+                    self._steps[index] = replace(step, spec=spec)
                 self.status_label.setText("")
                 self._update_list_item(index)
                 return

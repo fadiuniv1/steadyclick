@@ -243,6 +243,19 @@ generalises.
 - Docs-only cycle: no version bump (nothing user-facing changed in
   behavior). Next task: Task 9, key chords + hold steps.
 
+## 2026-12-12 overnight run 9: key chords + holds (1.16.0)
+
+- Shipped `ChordStep` (spec + optional hold_ms) with press/hold/release
+  through an extended keyboard adapter (press cleans up partial presses
+  on failure; release is suppressed-safe). Panic mid-hold releases in
+  `finally`; dry-run suppresses chords entirely. Builder gains a Chord
+  gallery button and a Hold field on the key inspector page.
+- Note: this entry is appended by the following manual session; the
+  overnight window's run 9 slot was consumed by the cutoff wrap-up
+  (1.15.0 release), so numbering here follows task order, not clock
+  order. Next task: Task 10, templates + duration estimates +
+  shortcuts help.
+
 ## 2026-12-12 overnight run 4: section chapters (1.12.0)
 
 - Shipped `SectionStep`: non-executing chapter headers (skipped by the

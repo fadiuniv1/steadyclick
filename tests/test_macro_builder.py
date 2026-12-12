@@ -256,6 +256,24 @@ def test_builder_copy_paste_across_dialogs(qtbot, tmp_path):
     assert second.result_steps() == [KeyStep("b")]
 
 
+def test_builder_chord_gallery_and_hold_inspector(qtbot, tmp_path):
+    from steadyclick.core.macro import ChordStep
+
+    runner = MacroRunner(FakeMouse(), FakeKeyboard(), screen=FakeScreen(ScreenFrame(0, 0, ())))
+    dialog = MacroBuilderDialog(
+        steps=[], runner=runner, store=MacroStore(tmp_path / "m.json"), pick_region=lambda: None
+    )
+    qtbot.addWidget(dialog)
+    dialog.show()
+    dialog.add_chord_button.click()
+    assert isinstance(dialog.result_steps()[0], ChordStep)
+    dialog.key_edit.setText("ctrl+shift+q")
+    dialog.key_edit.editingFinished.emit()
+    dialog.chord_hold_spin.setValue(750)
+    step = dialog.result_steps()[0]
+    assert step == ChordStep("Ctrl+Shift+Q", hold_ms=750)
+
+
 def test_inspector_edit_does_not_rebuild_whole_list(qtbot, tmp_path):
     runner = MacroRunner(FakeMouse(), FakeKeyboard(), screen=FakeScreen(ScreenFrame(0, 0, ())))
     steps = [DelayStep(100 + i) for i in range(50)]

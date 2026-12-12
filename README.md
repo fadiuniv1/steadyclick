@@ -175,6 +175,8 @@ Step types:
   PNGs in a local per-user `templates/` folder — never synced or logged.
 - **Delay** — waits the chosen milliseconds (interruptible).
 - **Key** — presses a key or combination (e.g. `Ctrl+Shift+Q`).
+- **Chord** — presses a combination and can hold it for a set duration
+  before releasing (releases always happen on stop/panic too).
 - **Move** — moves the mouse without clicking.
 - **Section** — a named chapter header (adds via a name prompt). It
   never executes; collapse/expand it in the Builder to hide its steps,

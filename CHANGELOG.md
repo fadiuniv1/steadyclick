@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.16.0
+
+- **Key chords + hold steps:** new Chord step presses a combination
+  (e.g. Ctrl+Shift+Q) and can hold it for a set duration before
+  releasing. Releases always happen on stop/panic/error; dry-run
+  suppresses chords entirely. Builder gallery and key inspector gain
+  the chord controls.
+- Overnight plan Task 9 of 12.
+
 ## 1.15.0
 
 - **Image matching phase 2:** multi-scale search (75% / 100% / 150%

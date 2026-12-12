@@ -101,8 +101,8 @@
 **Files:** `core/macro.py` (`KeyStep` gains `hold_ms` or new `ChordStep`/`HoldKeyStep`), `core/keyboard.py` (press/hold/release via adapter), `ui/macro_builder.py` (inspector fields)
 **Interfaces:** chord spec reuses `normalize_hotkey`; hold releases on stop/panic/error without exception (release-all already exists); serialization backward compatible.
 
-- [ ] Tests: chord tap order (press modifiers → key → release reverse), hold interrupted by panic releases, dry-run suppresses, round-trip.
-- [ ] Implement; commit `feat(macro): add key chords and hold steps`; push.
+- [x] Tests: chord tap order (press modifiers → key → release reverse), hold interrupted by panic releases, dry-run suppresses, round-trip.
+- [x] Implement; commit `feat(macro): add key chords and hold steps`; push.
 
 ### Task 10: Templates gallery + duration estimates + shortcuts help
 
