@@ -109,8 +109,8 @@
 **Files:** `ui/macro_builder.py` (template buttons inserting preset sequences; cumulative estimate labels; `?` shortcuts dialog listing builder shortcuts)
 **Interfaces:** templates: “Click ×3”, “Wait → find color → click”, “Repeat fixed click ×10 (loops)”; estimates sum DelaySteps and show `…` after unknown steps.
 
-- [ ] Tests: each template inserts the expected sequence; estimates correct on mixed steps; shortcuts dialog lists Ctrl+Z/Y/D etc.
-- [ ] Implement; commit `feat(builder): add templates, duration estimates, and shortcuts help`; push.
+- [x] Tests: each template inserts the expected sequence; estimates correct on mixed steps; shortcuts dialog lists Ctrl+Z/Y/D etc.
+- [x] Implement; commit `feat(builder): add templates, duration estimates, and shortcuts help`; push.
 
 ### Task 11: Accessibility & scaling sweep
 

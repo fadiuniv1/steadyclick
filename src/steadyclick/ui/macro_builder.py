@@ -34,6 +34,7 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QListWidget,
     QListWidgetItem,
+    QMessageBox,
     QPushButton,
     QScrollArea,
     QSpinBox,
@@ -325,8 +326,17 @@ class MacroBuilderDialog(QDialog):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(6)
 
+        header_row = QHBoxLayout()
         title = QLabel("Steps", self, objectName="sectionLabel")
-        layout.addWidget(title)
+        header_row.addWidget(title)
+        header_row.addStretch(1)
+        self.help_button = QPushButton("?", self, objectName="builderHelpButton")
+        self.help_button.setFixedSize(28, 28)
+        self.help_button.setAccessibleName("Keyboard shortcuts")
+        self.help_button.setToolTip("Keyboard shortcuts")
+        self.help_button.clicked.connect(self._show_shortcuts_help)
+        header_row.addWidget(self.help_button)
+        layout.addLayout(header_row)
         self.search_edit = QLineEdit(self, objectName="builderSearchEdit")
         self.search_edit.setPlaceholderText("Search steps…")
         self.search_edit.setMinimumHeight(32)
@@ -376,6 +386,8 @@ class MacroBuilderDialog(QDialog):
         layout.addLayout(undo_row)
         QShortcut(QKeySequence.StandardKey.Undo, self).activated.connect(self._undo)
         QShortcut(QKeySequence.StandardKey.Redo, self).activated.connect(self._redo)
+        QShortcut(QKeySequence("Ctrl+D"), self).activated.connect(self._duplicate_step)
+        QShortcut(QKeySequence("Del"), self).activated.connect(self._delete_step)
 
         outline_row = QHBoxLayout()
         self.section_outline_combo = QComboBox(self, objectName="builderSectionOutline")
@@ -422,6 +434,26 @@ class MacroBuilderDialog(QDialog):
             for btn in row:
                 grow.addWidget(btn)
             layout.addLayout(grow)
+
+        templates_title = QLabel("Templates", self, objectName="sectionLabel")
+        layout.addWidget(templates_title)
+        template_row = QHBoxLayout()
+        self.template_click3_button = self._small_button("Click ×3", "builderTplClick3")
+        self.template_click3_button.clicked.connect(lambda: self._insert_template("click3"))
+        self.template_wait_find_button = self._small_button(
+            "Wait → find + click", "builderTplWaitFind"
+        )
+        self.template_wait_find_button.clicked.connect(lambda: self._insert_template("wait_find"))
+        self.template_repeat_fixed_button = self._small_button(
+            "Repeat fixed ×10", "builderTplRepeatFixed"
+        )
+        self.template_repeat_fixed_button.clicked.connect(
+            lambda: self._insert_template("repeat_fixed")
+        )
+        template_row.addWidget(self.template_click3_button)
+        template_row.addWidget(self.template_wait_find_button)
+        template_row.addWidget(self.template_repeat_fixed_button)
+        layout.addLayout(template_row)
         return box
 
     def _small_button(self, text: str, name: str) -> QPushButton:
@@ -713,10 +745,29 @@ class MacroBuilderDialog(QDialog):
     def result_steps(self) -> list:
         return list(self._steps)
 
+    def _item_text(self, index: int) -> str:
+        step = self._steps[index]
+        total_ms = 0
+        unknown = False
+        for prior in self._steps[: index + 1]:
+            if isinstance(prior, DelayStep):
+                total_ms += prior.ms
+            elif isinstance(prior, ChordStep):
+                total_ms += prior.hold_ms
+            elif isinstance(prior, (FindColorStep, ImageMatchStep)):
+                unknown = True
+                break
+        estimate = (
+            "…"
+            if unknown
+            else (f"{total_ms} ms" if total_ms < 1000 else f"{total_ms / 1000:.1f} s")
+        )
+        return f"{step_icon(step)}  {step.describe()}  ·  +{estimate}"
+
     def _refresh_list(self, select_row: int | None = None) -> None:
         self.step_list.clear()
-        for step in self._steps:
-            item = QListWidgetItem(f"{step_icon(step)}  {step.describe()}")
+        for index, step in enumerate(self._steps):
+            item = QListWidgetItem(self._item_text(index))
             item.setData(Qt.ItemDataRole.UserRole, step)
             if isinstance(step, SectionStep):
                 font = item.font()
@@ -844,14 +895,40 @@ class MacroBuilderDialog(QDialog):
         """Refresh one row in place (keeps long lists responsive while editing)."""
         if not (0 <= index < self.step_list.count()):
             return
-        step = self._steps[index]
         item = self.step_list.item(index)
-        item.setText(f"{step_icon(step)}  {step.describe()}")
-        item.setData(Qt.ItemDataRole.UserRole, step)
+        item.setText(self._item_text(index))
+        item.setData(Qt.ItemDataRole.UserRole, self._steps[index])
 
     def _selected_index(self) -> int:
         row = self.step_list.currentRow()
         return row if 0 <= row < len(self._steps) else -1
+
+    def _insert_steps(self, steps) -> None:
+        if not steps:
+            return
+        self._push_undo()
+        start = len(self._steps)
+        self._steps.extend(steps)
+        self._refresh_list(select_row=start)
+
+    def _insert_template(self, kind: str) -> None:
+        if kind == "click3":
+            self._insert_steps([ClickStep(), ClickStep(), ClickStep()])
+        elif kind == "wait_find":
+            self._insert_steps([DelayStep(500), FindColorStep()])
+        elif kind == "repeat_fixed":
+            self._insert_steps([ClickStep(x=0, y=0) for _ in range(10)])
+
+    def _show_shortcuts_help(self) -> None:
+        QMessageBox.information(
+            self,
+            "Keyboard shortcuts",
+            "Ctrl+Z — Undo\n"
+            "Ctrl+Y — Redo\n"
+            "Ctrl+D — Duplicate selected step(s)\n"
+            "Delete — Delete selected step(s)\n"
+            "Drag steps to reorder; search filters the list.",
+        )
 
     def _gallery_add(self, step) -> None:
         self._push_undo()

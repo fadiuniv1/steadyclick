@@ -214,6 +214,18 @@ generalises.
 - Automation improvement: none needed beyond the plan correction.
   Next task: Task 7, image picker phase 2 (multi-scale + grayscale).
 
+## 2026-12-12 overnight run 10: templates + estimates + shortcuts (1.17.0)
+
+- Shipped Builder templates (Click ×3, Wait → find + click, Repeat
+  fixed ×10 as single undoable insertions), cumulative duration
+  estimates per row (`…` after find/image steps), Ctrl+D/Delete
+  shortcuts, and a `?` shortcuts help dialog.
+- Bug caught by tests: the single-item refresh refactor dropped the
+  `step` local still referenced by `setData` — NameError surfaced by
+  the whole builder suite, fixed by referencing `self._steps[index]`.
+- Automation improvement: none recorded this run. Next task:
+  Task 11, accessibility & scaling sweep.
+
 ## 2026-12-12 overnight run 7: image multi-scale + grayscale (1.15.0)
 
 - Shipped multi-scale template search (0.75×/1×/1.5×, closest-to-1.0

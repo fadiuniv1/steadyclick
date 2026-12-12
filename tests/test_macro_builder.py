@@ -274,6 +274,72 @@ def test_builder_chord_gallery_and_hold_inspector(qtbot, tmp_path):
     assert step == ChordStep("Ctrl+Shift+Q", hold_ms=750)
 
 
+def test_builder_templates_insert_sequences(qtbot, tmp_path):
+    runner = MacroRunner(FakeMouse(), FakeKeyboard(), screen=FakeScreen(ScreenFrame(0, 0, ())))
+    dialog = MacroBuilderDialog(
+        steps=[], runner=runner, store=MacroStore(tmp_path / "m.json"), pick_region=lambda: None
+    )
+    qtbot.addWidget(dialog)
+    dialog.show()
+
+    dialog.template_click3_button.click()
+    assert dialog.result_steps() == [ClickStep(), ClickStep(), ClickStep()]
+
+    dialog.template_wait_find_button.click()
+    tail = dialog.result_steps()[-2:]
+    assert isinstance(tail[0], DelayStep) and tail[0].ms == 500
+    assert isinstance(tail[1], FindColorStep)
+
+    dialog.template_repeat_fixed_button.click()
+    tail = dialog.result_steps()[-10:]
+    assert len(tail) == 10
+    assert all(isinstance(s, ClickStep) and s.is_fixed for s in tail)
+
+
+def test_builder_duration_estimates(qtbot, tmp_path):
+    from steadyclick.core.macro import FindColorStep
+
+    runner = MacroRunner(FakeMouse(), FakeKeyboard(), screen=FakeScreen(ScreenFrame(0, 0, ())))
+    steps = [DelayStep(250), ClickStep(), DelayStep(750), FindColorStep()]
+    dialog = MacroBuilderDialog(
+        steps=steps, runner=runner, store=MacroStore(tmp_path / "m.json"), pick_region=lambda: None
+    )
+    qtbot.addWidget(dialog)
+    dialog.show()
+    assert "+250 ms" in dialog.step_list.item(0).text()
+    assert "+250 ms" in dialog.step_list.item(1).text()
+    assert "+1.0 s" in dialog.step_list.item(2).text()
+    assert "…" in dialog.step_list.item(3).text()
+
+
+def test_builder_shortcuts_help_and_ctrl_d(qtbot, tmp_path, monkeypatch):
+    from PySide6.QtGui import QShortcut
+
+    runner = MacroRunner(FakeMouse(), FakeKeyboard(), screen=FakeScreen(ScreenFrame(0, 0, ())))
+    dialog = MacroBuilderDialog(
+        steps=[DelayStep(100)],
+        runner=runner,
+        store=MacroStore(tmp_path / "m.json"),
+        pick_region=lambda: None,
+    )
+    qtbot.addWidget(dialog)
+    dialog.show()
+
+    captured = {}
+    monkeypatch.setattr(
+        "steadyclick.ui.macro_builder.QMessageBox.information",
+        staticmethod(lambda parent, title, text, *a, **k: captured.update(text=text)),
+    )
+    dialog.help_button.click()
+    assert "Ctrl+Z" in captured["text"]
+    assert "Ctrl+D" in captured["text"]
+
+    dialog.step_list.setCurrentRow(0)
+    shortcut = next(s for s in dialog.findChildren(QShortcut) if s.key().toString() == "Ctrl+D")
+    shortcut.activated.emit()
+    assert dialog.result_steps() == [DelayStep(100), DelayStep(100)]
+
+
 def test_inspector_edit_does_not_rebuild_whole_list(qtbot, tmp_path):
     runner = MacroRunner(FakeMouse(), FakeKeyboard(), screen=FakeScreen(ScreenFrame(0, 0, ())))
     steps = [DelayStep(100 + i) for i in range(50)]

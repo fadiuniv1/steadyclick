@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.17.0
+
+- **Builder templates:** one-click preset sequences (Click ×3,
+  Wait → find + click, Repeat fixed ×10) inserted as a single
+  undoable edit.
+- **Duration estimates:** each step row shows cumulative estimated
+  time (`+250 ms`, `+1.0 s`, or `…` once a find/image step makes the
+  remainder unknown).
+- **Shortcuts:** Ctrl+D duplicate, Delete, Ctrl+Z/Y — documented via
+  the Builder's `?` button.
+- Overnight plan Task 10 of 12.
+
 ## 1.16.0
 
 - **Key chords + hold steps:** new Chord step presses a combination
