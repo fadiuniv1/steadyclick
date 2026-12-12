@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import json
 import os
+from dataclasses import dataclass, replace
+from datetime import UTC, datetime
 from pathlib import Path
 
 from steadyclick.core.config import default_config_path
@@ -41,12 +43,20 @@ def _clamp_box_region(region) -> tuple[int, int, int, int]:
     )
 
 
+@dataclass(frozen=True, slots=True)
+class MacroMeta:
+    folder: str = ""
+    favorite: bool = False
+    last_used: str = ""
+
+
 class MacroStore:
     def __init__(self, path: Path | None = None) -> None:
         self.path = path or default_macros_path()
         self.load_errors: list[str] = []
         self._macros: dict[str, Macro] = {}
         self._boxes: dict[str, tuple[int, int, int, int]] = {}
+        self._meta: dict[str, MacroMeta] = {}
         self._load()
 
     def _load(self) -> None:
@@ -87,6 +97,60 @@ class MacroStore:
                     self._boxes[str(name)] = _clamp_box_region(region)
                 except Exception as exc:
                     self.load_errors.append(f"Skipped scan box '{name}': {exc}")
+        meta_data = data.get("meta") if isinstance(data, dict) else None
+        if isinstance(meta_data, dict):
+            for name, entry in meta_data.items():
+                if name not in self._macros or not isinstance(entry, dict):
+                    continue
+                folder = entry.get("folder", "")
+                favorite = entry.get("favorite", False)
+                last_used = entry.get("last_used", "")
+                bad = False
+                if not isinstance(folder, str):
+                    folder, bad = "", True
+                if not isinstance(favorite, bool):
+                    favorite, bad = False, True
+                if not isinstance(last_used, str):
+                    last_used, bad = "", True
+                if bad:
+                    self.load_errors.append(f"Skipped corrupt metadata for '{name}'.")
+                self._meta[str(name)] = MacroMeta(folder, favorite, last_used)
+
+    # -- macro metadata (folders / favorites / recency) -----------------------------
+    def metadata(self, name: str) -> MacroMeta:
+        return self._meta.get(name) or MacroMeta()
+
+    def list_folders(self) -> list[str]:
+        return sorted({m.folder for n, m in self._meta.items() if m.folder and n in self._macros})
+
+    def set_folder(self, name: str, folder: str) -> None:
+        if name not in self._macros:
+            return
+        self._meta[name] = replace(self.metadata(name), folder=str(folder).strip())
+        self._write()
+
+    def set_favorite(self, name: str, favorite: bool) -> None:
+        if name not in self._macros:
+            return
+        self._meta[name] = replace(self.metadata(name), favorite=bool(favorite))
+        self._write()
+
+    def touch(self, name: str) -> None:
+        if name not in self._macros:
+            return
+        stamp = datetime.now(UTC).isoformat()
+        self._meta[name] = replace(self.metadata(name), last_used=stamp)
+        self._write()
+
+    def rename(self, old: str, new: str) -> bool:
+        new_name = str(new).strip()
+        if old not in self._macros or not new_name or new_name in self._macros:
+            return False
+        self._macros[new_name] = replace(self._macros.pop(old), name=new_name)
+        if old in self._meta:
+            self._meta[new_name] = self._meta.pop(old)
+        self._write()
+        return True
 
     # -- named scan boxes -----------------------------------------------------------
     def list_box_names(self) -> list[str]:
@@ -123,6 +187,7 @@ class MacroStore:
         if name not in self._macros:
             return False
         del self._macros[name]
+        self._meta.pop(name, None)
         self._write()
         return True
 
@@ -131,6 +196,15 @@ class MacroStore:
             "version": _FORMAT_VERSION,
             "macros": [self._macros[name].to_dict() for name in sorted(self._macros)],
             "boxes": {name: list(self._boxes[name]) for name in sorted(self._boxes)},
+            "meta": {
+                name: {
+                    "folder": self._meta[name].folder,
+                    "favorite": self._meta[name].favorite,
+                    "last_used": self._meta[name].last_used,
+                }
+                for name in sorted(self._meta)
+                if name in self._macros
+            },
         }
         self.path.parent.mkdir(parents=True, exist_ok=True)
         tmp = self.path.with_suffix(".json.tmp")

@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (
     QGridLayout,
     QGroupBox,
     QHBoxLayout,
+    QInputDialog,
     QLabel,
     QLineEdit,
     QListWidget,
@@ -603,6 +604,20 @@ class MainWindow(QMainWindow):
 
         library_title = QLabel("Saved macros", self, objectName="sectionLabel")
         layout.addWidget(library_title)
+        filter_row = QHBoxLayout()
+        self.macro_folder_combo = QComboBox(self, objectName="macroFolderCombo")
+        self.macro_folder_combo.setMinimumHeight(32)
+        self.macro_folder_combo.currentIndexChanged.connect(
+            lambda *_a: self._refresh_macro_library()
+        )
+        filter_row.addWidget(self.macro_folder_combo, 1)
+        self.macro_search_edit = QLineEdit(self, objectName="macroSearchEdit")
+        self.macro_search_edit.setPlaceholderText("Search macros…")
+        self.macro_search_edit.setMinimumHeight(32)
+        self.macro_search_edit.setAccessibleName("Search saved macros")
+        self.macro_search_edit.textChanged.connect(lambda *_a: self._refresh_macro_library())
+        filter_row.addWidget(self.macro_search_edit, 1)
+        layout.addLayout(filter_row)
         self.macro_library_scroll = QScrollArea(self)
         self.macro_library_scroll.setObjectName("macroLibraryScroll")
         self.macro_library_scroll.setWidgetResizable(True)
@@ -692,10 +707,50 @@ class MainWindow(QMainWindow):
             if index >= 0:
                 self.macro_profile_combo.setCurrentIndex(index)
 
+    def _visible_profile_names(self) -> list[str]:
+        names = self.macro_store.list_names()
+        mode = "all"
+        if hasattr(self, "macro_folder_combo"):
+            mode = str(self.macro_folder_combo.currentData() or "all")
+        if mode == "favorites":
+            names = [n for n in names if self.macro_store.metadata(n).favorite]
+        elif mode == "recent":
+            names = sorted(
+                names,
+                key=lambda n: (self.macro_store.metadata(n).last_used or "", n),
+                reverse=True,
+            )
+        elif mode != "all":
+            names = [n for n in names if self.macro_store.metadata(n).folder == mode]
+        query = ""
+        if hasattr(self, "macro_search_edit"):
+            query = self.macro_search_edit.text().strip().lower()
+        if query:
+            names = [n for n in names if query in n.lower()]
+        return names
+
+    def _refresh_folder_combo(self) -> None:
+        if not hasattr(self, "macro_folder_combo"):
+            return
+        current = self.macro_folder_combo.currentData()
+        self.macro_folder_combo.blockSignals(True)
+        try:
+            self.macro_folder_combo.clear()
+            self.macro_folder_combo.addItem("All macros", "all")
+            self.macro_folder_combo.addItem("★ Favorites", "favorites")
+            self.macro_folder_combo.addItem("Recent", "recent")
+            for folder in self.macro_store.list_folders():
+                self.macro_folder_combo.addItem(f"📁 {folder}", folder)
+            index = self.macro_folder_combo.findData(current) if current else -1
+            self.macro_folder_combo.setCurrentIndex(index if index >= 0 else 0)
+        finally:
+            self.macro_folder_combo.blockSignals(False)
+
     def _refresh_macro_library(self) -> None:
         """Paint saved profiles as a grid of cards (name, size, Load/Delete)."""
         if not hasattr(self, "macro_library_grid"):
             return
+        self._refresh_folder_combo()
         grid = self.macro_library_grid
         while grid.count():
             item = grid.takeAt(0)
@@ -704,8 +759,8 @@ class MainWindow(QMainWindow):
                 widget.hide()
                 widget.setParent(None)
                 widget.deleteLater()
-        names = self.macro_store.list_names()
-        if not names:
+        names = self._visible_profile_names()
+        if not self.macro_store.list_names():
             empty = QLabel(
                 "(no saved macros yet — name yours and press Save profile)",
                 self.macro_library_container,
@@ -713,34 +768,71 @@ class MainWindow(QMainWindow):
             empty.setObjectName("sectionHint")
             grid.addWidget(empty, 0, 0)
             return
+        if not names:
+            empty = QLabel("(no macros match this filter)", self.macro_library_container)
+            empty.setObjectName("sectionHint")
+            grid.addWidget(empty, 0, 0)
+            return
         for index, name in enumerate(names):
             macro = self.macro_store.get(name)
+            meta = self.macro_store.metadata(name)
             card = QFrame(self.macro_library_container, objectName="statCard")
             card.setProperty("profileName", name)
             card.setMinimumWidth(150)
             card_layout = QVBoxLayout(card)
             card_layout.setContentsMargins(10, 8, 10, 8)
             card_layout.setSpacing(4)
+            title_row = QHBoxLayout()
             title = QLabel(name, card, objectName="sectionLabel")
             title.setWordWrap(True)
-            detail = QLabel(
-                f"{len(macro.steps)} steps · loops ×{macro.loops}", card, objectName="sectionHint"
-            )
-            card_layout.addWidget(title)
+            star = QPushButton("★" if meta.favorite else "☆", card)
+            star.setFixedSize(28, 28)
+            star.setAccessibleName(f"Favorite {name}")
+            star.setToolTip("Toggle favorite" if not meta.favorite else "Remove favorite")
+            star.clicked.connect(lambda _checked=False, n=name: self._macro_toggle_favorite(n))
+            title_row.addWidget(title, 1)
+            title_row.addWidget(star)
+            detail_text = f"{len(macro.steps)} steps · loops ×{macro.loops}"
+            if meta.folder:
+                detail_text += f" · 📁 {meta.folder}"
+            detail = QLabel(detail_text, card, objectName="sectionHint")
+            card_layout.addLayout(title_row)
             card_layout.addWidget(detail)
             btn_row = QHBoxLayout()
             load_btn = QPushButton("Load", card)
             load_btn.setMinimumHeight(28)
             load_btn.clicked.connect(lambda _checked=False, n=name: self._macro_load_named(n))
+            folder_btn = QPushButton("Folder…", card)
+            folder_btn.setMinimumHeight(28)
+            folder_btn.setAccessibleName(f"Set folder for {name}")
+            folder_btn.clicked.connect(
+                lambda _checked=False, n=name: self._macro_set_card_folder(n)
+            )
             delete_btn = QPushButton("Delete", card)
             delete_btn.setMinimumHeight(28)
             delete_btn.clicked.connect(lambda _checked=False, n=name: self._macro_delete_named(n))
             btn_row.addWidget(load_btn)
+            btn_row.addWidget(folder_btn)
             btn_row.addWidget(delete_btn)
             card_layout.addLayout(btn_row)
             grid.addWidget(card, index // 3, index % 3)
         for col in range(3):
             grid.setColumnStretch(col, 1)
+
+    def _macro_toggle_favorite(self, name: str) -> None:
+        current = self.macro_store.metadata(name).favorite
+        self.macro_store.set_favorite(name, not current)
+        self._refresh_macro_library()
+
+    def _macro_set_card_folder(self, name: str) -> None:
+        current = self.macro_store.metadata(name).folder
+        text, ok = QInputDialog.getText(
+            self, "Set folder", f"Folder for '{name}' (blank = none):", text=current
+        )
+        if not ok:
+            return
+        self.macro_store.set_folder(name, text)
+        self._refresh_macro_library()
 
     def _macro_load_named(self, name: str) -> None:
         self._macro_refresh_profiles(select_name=name)
@@ -766,6 +858,8 @@ class MainWindow(QMainWindow):
     def _macro_load_profile(self, profile_name: str | None = None) -> None:
         name = profile_name or self.macro_profile_combo.currentText()
         macro = self.macro_store.get(name) if name else None
+        if macro is not None:
+            self.macro_store.touch(name)
         if macro is None:
             self.macro_status_label.setText("No profile selected to load.")
             return
@@ -804,6 +898,10 @@ class MainWindow(QMainWindow):
         self._macro_refresh_list()
 
     def _on_macro_run(self, dry_run: bool = False) -> None:
+        run_name = self.macro_name_edit.text().strip()
+        if run_name and self.macro_store.get(run_name) is not None:
+            self.macro_store.touch(run_name)
+            self._refresh_macro_library()
         if not self._macro_steps:
             self.macro_status_label.setText("Add at least one step first.")
             return

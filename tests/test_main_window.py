@@ -689,3 +689,90 @@ def test_macro_library_grid_shows_saved_cards(rig, qtbot):
     QApplication.instance().processEvents()
     assert window.macro_name_edit.text() == "alpha"
     assert len(window.macro_steps()) == 1
+
+
+def _card_names(window):
+    return [
+        w.property("profileName") for w in window.findChildren(QFrame) if w.property("profileName")
+    ]
+
+
+def _seed_library(window):
+    from steadyclick.core.macro import ClickStep, Macro
+
+    window.macro_store.save(Macro("alpha", steps=(ClickStep(),), loops=1))
+    window.macro_store.save(Macro("beta", steps=(ClickStep(),), loops=1))
+    window.macro_store.save(Macro("gamma", steps=(ClickStep(),), loops=1))
+    window.macro_store.set_folder("alpha", "Work")
+    window.macro_store.set_folder("gamma", "Work")
+    window.macro_store.set_favorite("alpha", True)
+    window.macro_store.touch("beta")
+    window.macro_store.touch("alpha")  # alpha most recent
+    window._refresh_macro_library()
+    QApplication.instance().processEvents()
+
+
+def _combo_index_by_data(combo, value):
+    for i in range(combo.count()):
+        if combo.itemData(i) == value:
+            return i
+    raise AssertionError(
+        f"{value!r} not in combo {[combo.itemData(i) for i in range(combo.count())]}"
+    )
+
+
+def test_library_folder_and_favorite_filters(rig, qtbot):
+    _, _, window = rig
+    window.tabs.setCurrentIndex(1)
+    _seed_library(window)
+    assert sorted(_card_names(window)) == ["alpha", "beta", "gamma"]
+
+    window.macro_folder_combo.setCurrentIndex(
+        _combo_index_by_data(window.macro_folder_combo, "Work")
+    )
+    QApplication.instance().processEvents()
+    assert sorted(_card_names(window)) == ["alpha", "gamma"]
+
+    window.macro_folder_combo.setCurrentIndex(
+        _combo_index_by_data(window.macro_folder_combo, "favorites")
+    )
+    QApplication.instance().processEvents()
+    assert _card_names(window) == ["alpha"]
+
+
+def test_library_recent_order_and_search(rig, qtbot):
+    _, _, window = rig
+    window.tabs.setCurrentIndex(1)
+    _seed_library(window)
+    window.macro_folder_combo.setCurrentIndex(
+        _combo_index_by_data(window.macro_folder_combo, "recent")
+    )
+    QApplication.instance().processEvents()
+    assert _card_names(window)[0] == "alpha"  # touched last
+
+    window.macro_folder_combo.setCurrentIndex(
+        _combo_index_by_data(window.macro_folder_combo, "all")
+    )
+    window.macro_search_edit.setText("alp")
+    QApplication.instance().processEvents()
+    assert _card_names(window) == ["alpha"]
+
+
+def test_library_star_and_folder_buttons(rig, qtbot, monkeypatch):
+    _, _, window = rig
+    window.tabs.setCurrentIndex(1)
+    _seed_library(window)
+    beta_card = next(c for c in window.findChildren(QFrame) if c.property("profileName") == "beta")
+    star = next(
+        b for b in beta_card.findChildren(QPushButton) if b.accessibleName().startswith("Favorite")
+    )
+    star.click()
+    assert window.macro_store.metadata("beta").favorite is True
+
+    monkeypatch.setattr(
+        "steadyclick.ui.main_window.QInputDialog.getText",
+        staticmethod(lambda *a, **k: ("Trips", True)),
+    )
+    folder_btn = next(b for b in beta_card.findChildren(QPushButton) if b.text() == "Folder…")
+    folder_btn.click()
+    assert window.macro_store.metadata("beta").folder == "Trips"

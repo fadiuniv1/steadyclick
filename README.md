@@ -192,9 +192,12 @@ of steps between macros.
 
 **Saved profiles:** give your steps a name and **Save profile**; they are
 stored locally in `macros.json` next to your settings (never synced,
-never logged) and can be reloaded or deleted from the profile row.
-Loading a profile fills the editor — nothing runs until you press
-**Run macro**. Corrupt profile entries are skipped with a message.
+never logged) and can be reloaded or deleted from the profile row or
+the saved-macros grid. Organize them with **folders** (card Folder…
+button), **favorites** (★ on each card), and **Recent** ordering —
+loading or running a named macro updates its recency. Loading a
+profile fills the editor — nothing runs until you press **Run macro**.
+Corrupt profile entries are skipped with a message.
 
 Planned next (see the plans in `docs/superpowers/plans/` and the roadmap
 in `docs/automation/runbook.md`): recording steps from live input (with

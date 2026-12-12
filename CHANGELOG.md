@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.14.0
+
+- **Library organization:** saved macros gain folders, favorites
+  (★ on each card), and recency — filter the Macros-tab grid by
+  folder, favorites, or most-recent, and search by name. Loading or
+  running a named macro updates its recency. Metadata lives additively
+  in `macros.json`; older files migrate losslessly.
+- Overnight plan Task 6 of 12.
+
 ## 1.13.0
 
 - **Builder search/filter:** find steps by text or type; search results

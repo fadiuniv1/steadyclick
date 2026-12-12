@@ -199,6 +199,21 @@ generalises.
 - Automation improvement: none recorded this run. Next task:
   Task 6, library folders + favorites + recents.
 
+## 2026-12-12 overnight run 6: library folders/favorites/recents (1.14.0)
+
+- Shipped MacroStore metadata (folder, favorite, last_used) stored
+  additively in `macros.json` with per-entry corruption tolerance,
+  rename carrying metadata, and a Macros-tab library grid with
+  folder/favorites/recent filters, name search, star toggles, and
+  per-card folder assignment. Load and named-run both touch recency.
+- Plan-file hygiene lesson: sequential `replace("- [ ]", ..., N)`
+  check-off scripts drift when tasks have differing box counts —
+  Tasks 6/7 boxes were found wrongly pre-checked at this run's start,
+  corrected, and Task 6 is now checked by exact-line edits. Future
+  runs: check boxes by exact line match within the task section.
+- Automation improvement: none needed beyond the plan correction.
+  Next task: Task 7, image picker phase 2 (multi-scale + grayscale).
+
 ## 2026-12-12 overnight run 4: section chapters (1.12.0)
 
 - Shipped `SectionStep`: non-executing chapter headers (skipped by the

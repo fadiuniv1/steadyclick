@@ -121,6 +121,85 @@ def test_boxes_coexist_with_macros_and_legacy_files(tmp_path):
     assert legacy.get("demo") == sample("demo")
 
 
+def test_metadata_round_trip_folder_favorite_touch(tmp_path):
+    from datetime import datetime
+
+    path = tmp_path / "macros.json"
+    store = MacroStore(path)
+    store.save(sample("alpha"))
+    store.set_folder("alpha", "Work")
+    store.set_favorite("alpha", True)
+    store.touch("alpha")
+
+    meta = store.metadata("alpha")
+    assert meta.folder == "Work"
+    assert meta.favorite is True
+    parsed = datetime.fromisoformat(meta.last_used)  # must parse as ISO timestamp
+    assert parsed.tzinfo is not None
+
+    reopened = MacroStore(path)
+    assert reopened.metadata("alpha") == meta
+    assert reopened.list_folders() == ["Work"]
+
+
+def test_metadata_defaults_and_clear_folder(tmp_path):
+    store = MacroStore(tmp_path / "macros.json")
+    store.save(sample("alpha"))
+    meta = store.metadata("alpha")
+    assert (meta.folder, meta.favorite, meta.last_used) == ("", False, "")
+    assert store.metadata("missing").folder == ""
+    store.set_folder("alpha", "Work")
+    store.set_folder("alpha", "   ")  # blank clears the folder
+    assert store.metadata("alpha").folder == ""
+    assert store.list_folders() == []
+
+
+def test_delete_macro_removes_its_metadata(tmp_path):
+    path = tmp_path / "macros.json"
+    store = MacroStore(path)
+    store.save(sample("alpha"))
+    store.set_folder("alpha", "Work")
+    store.set_favorite("alpha", True)
+    assert store.delete("alpha") is True
+    reopened = MacroStore(path)
+    assert reopened.list_folders() == []
+    assert reopened.metadata("alpha").favorite is False
+
+
+def test_rename_macro_carries_metadata(tmp_path):
+    path = tmp_path / "macros.json"
+    store = MacroStore(path)
+    store.save(sample("alpha"))
+    store.set_folder("alpha", "Work")
+    store.set_favorite("alpha", True)
+    assert store.rename("alpha", "beta") is True
+    assert store.rename("missing", "x") is False
+    assert store.rename("beta", "beta") is False  # target exists (itself)
+    reopened = MacroStore(path)
+    assert reopened.get("beta") == sample("alpha").__class__(
+        "beta", steps=sample("alpha").steps, loops=sample("alpha").loops
+    )
+    assert reopened.metadata("beta").folder == "Work"
+    assert reopened.metadata("beta").favorite is True
+
+
+def test_corrupt_metadata_degrades_without_losing_macros(tmp_path):
+    import json
+
+    path = tmp_path / "macros.json"
+    store = MacroStore(path)
+    store.save(sample("alpha"))
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data["meta"] = {"alpha": {"folder": 123, "favorite": "yes", "last_used": 42}}
+    path.write_text(json.dumps(data), encoding="utf-8")
+
+    reopened = MacroStore(path)
+    assert reopened.get("alpha") == sample("alpha")
+    meta = reopened.metadata("alpha")
+    assert (meta.folder, meta.favorite, meta.last_used) == ("", False, "")
+    assert reopened.load_errors
+
+
 def test_default_path_is_next_to_config():
     p = default_macros_path()
     assert p.name == "macros.json"
