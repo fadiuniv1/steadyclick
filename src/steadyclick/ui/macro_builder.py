@@ -252,6 +252,7 @@ class MacroBuilderDialog(QDialog):
         runner: MacroRunner | None = None,
         store: MacroStore | None = None,
         pick_region=None,
+        clipboard: list | None = None,
     ) -> None:
         super().__init__(parent)
         self.setWindowTitle("Macro Builder")
@@ -269,6 +270,7 @@ class MacroBuilderDialog(QDialog):
         self._redo_stack: list[list] = []
         self._inspector_checkpoint_pending = False
         self._collapsed_sections: set[int] = set()  # id() of SectionStep objects
+        self._clipboard: list = clipboard if clipboard is not None else []
 
         self._find_palette: list = []
         self._find_palette_dirty = False
@@ -321,8 +323,15 @@ class MacroBuilderDialog(QDialog):
 
         title = QLabel("Steps", self, objectName="sectionLabel")
         layout.addWidget(title)
+        self.search_edit = QLineEdit(self, objectName="builderSearchEdit")
+        self.search_edit.setPlaceholderText("Search steps…")
+        self.search_edit.setMinimumHeight(32)
+        self.search_edit.setAccessibleName("Search steps")
+        self.search_edit.textChanged.connect(lambda *_a: self._apply_section_visibility())
+        layout.addWidget(self.search_edit)
         self.step_list = QListWidget(self, objectName="builderStepList")
         self.step_list.setDragDropMode(QAbstractItemView.DragDropMode.InternalMove)
+        self.step_list.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
         self.step_list.setDefaultDropAction(Qt.DropAction.MoveAction)
         self.step_list.model().rowsMoved.connect(lambda *_a: self._sync_from_list())
         self.step_list.currentItemChanged.connect(lambda *_a: self._on_selection_changed())
@@ -351,8 +360,14 @@ class MacroBuilderDialog(QDialog):
         self.undo_button.clicked.connect(self._undo)
         self.redo_button = self._small_button("Redo", "builderRedo")
         self.redo_button.clicked.connect(self._redo)
+        self.copy_button = self._small_button("Copy", "builderCopy")
+        self.copy_button.clicked.connect(self._copy_selected)
+        self.paste_button = self._small_button("Paste", "builderPaste")
+        self.paste_button.clicked.connect(self._paste_copied)
         undo_row.addWidget(self.undo_button)
         undo_row.addWidget(self.redo_button)
+        undo_row.addWidget(self.copy_button)
+        undo_row.addWidget(self.paste_button)
         undo_row.addStretch(1)
         layout.addLayout(undo_row)
         QShortcut(QKeySequence.StandardKey.Undo, self).activated.connect(self._undo)
@@ -708,16 +723,20 @@ class MacroBuilderDialog(QDialog):
             self.step_list.setCurrentRow(row)
 
     def _apply_section_visibility(self) -> None:
-        hidden = False
+        query = ""
+        if hasattr(self, "search_edit"):
+            query = self.search_edit.text().strip().lower()
+        collapsed = False
         for row, step in enumerate(self._steps):
             item = self.step_list.item(row)
             if item is None:
                 continue
             if isinstance(step, SectionStep):
-                hidden = id(step) in self._collapsed_sections
+                collapsed = id(step) in self._collapsed_sections and not query
                 item.setHidden(False)
             else:
-                item.setHidden(hidden)
+                searchable = f"{type(step).__name__} {step.describe()}".lower()
+                item.setHidden(collapsed or (bool(query) and query not in searchable))
         if hasattr(self, "section_toggle_button"):
             selected = self._selected_index()
             is_section = selected >= 0 and isinstance(self._steps[selected], SectionStep)
@@ -812,32 +831,84 @@ class MacroBuilderDialog(QDialog):
         self._steps.append(step)
         self._refresh_list(select_row=len(self._steps) - 1)
 
-    def _move_step(self, delta: int) -> None:
-        index = self._selected_index()
-        target = index + delta
-        if index < 0 or not (0 <= target < len(self._steps)):
+    def _select_row_range(self, start: int, count: int) -> None:
+        if count <= 0 or start < 0 or start >= self.step_list.count():
             return
+        self.step_list.clearSelection()
+        self.step_list.setCurrentRow(start)
+        for row in range(start, min(start + count, self.step_list.count())):
+            self.step_list.item(row).setSelected(True)
+
+    def _selected_rows(self) -> list[int]:
+        return sorted(idx.row() for idx in self.step_list.selectedIndexes())
+
+    def _move_step(self, delta: int) -> None:
+        rows = self._selected_rows() or (
+            [self._selected_index()] if self._selected_index() >= 0 else []
+        )
+        if not rows:
+            return
+        selected = [self._steps[r] for r in rows]
+        remaining = [s for i, s in enumerate(self._steps) if i not in set(rows)]
+        if delta < 0:
+            insert_at = max(0, rows[0] + delta)
+            if insert_at == rows[0]:
+                return  # already at the top
+        else:
+            insert_at = rows[-1] + delta - len(rows) + 1
+            insert_at = min(insert_at, len(remaining))
+            if insert_at == rows[0]:
+                return  # already at the bottom
         self._push_undo()
-        self._steps[index], self._steps[target] = self._steps[target], self._steps[index]
-        self._refresh_list(select_row=target)
+        self._steps = remaining[:insert_at] + selected + remaining[insert_at:]
+        self._refresh_list(select_row=insert_at)
+        self._select_row_range(insert_at, len(selected))
 
     def _duplicate_step(self) -> None:
-        index = self._selected_index()
-        if index < 0:
+        rows = self._selected_rows() or (
+            [self._selected_index()] if self._selected_index() >= 0 else []
+        )
+        if not rows:
             return
         self._push_undo()
-        copied = step_from_dict(step_to_dict(self._steps[index]))
-        self._steps.insert(index + 1, copied)
-        self._refresh_list(select_row=index + 1)
+        copies = [step_from_dict(step_to_dict(self._steps[r])) for r in rows]
+        insert_at = rows[-1] + 1
+        for offset, copied in enumerate(copies):
+            self._steps.insert(insert_at + offset, copied)
+        self._refresh_list(select_row=insert_at)
+        self._select_row_range(insert_at, len(copies))
 
     def _delete_step(self) -> None:
-        index = self._selected_index()
-        if index < 0:
+        rows = self._selected_rows() or (
+            [self._selected_index()] if self._selected_index() >= 0 else []
+        )
+        if not rows:
             return
         self._push_undo()
-        del self._steps[index]
-        select = min(index, len(self._steps) - 1) if self._steps else None
+        for row in sorted(rows, reverse=True):
+            del self._steps[row]
+        select = min(rows[0], len(self._steps) - 1) if self._steps else None
         self._refresh_list(select_row=select)
+
+    def _copy_selected(self) -> None:
+        rows = self._selected_rows() or (
+            [self._selected_index()] if self._selected_index() >= 0 else []
+        )
+        if not rows:
+            return
+        self._clipboard[:] = [step_from_dict(step_to_dict(self._steps[r])) for r in rows]
+
+    def _paste_copied(self) -> None:
+        if not self._clipboard:
+            return
+        self._push_undo()
+        current = self._selected_index()
+        insert_at = current + 1 if current >= 0 else len(self._steps)
+        pasted = [step_from_dict(step_to_dict(s)) for s in self._clipboard]
+        for offset, step in enumerate(pasted):
+            self._steps.insert(insert_at + offset, step)
+        self._refresh_list(select_row=insert_at)
+        self._select_row_range(insert_at, len(pasted))
 
     # -- inspector ---------------------------------------------------------------------
     def _page_for(self, step) -> int:

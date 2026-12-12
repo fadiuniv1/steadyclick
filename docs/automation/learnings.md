@@ -185,6 +185,20 @@ generalises.
   one-task cadence worked as-is. Next task: Task 4, SectionStep
   chapters for long macros.
 
+## 2026-12-12 overnight run 5: builder search/batch/clipboard (1.13.0)
+
+- Shipped Builder step search/filter (search overrides section
+  collapse so matches inside closed chapters surface), extended
+  multi-select with batch duplicate/delete/move (block selection is
+  restored after refresh so repeated moves keep working), and a
+  shared internal clipboard for copy/paste between macros.
+- Test-harness lesson: `setCurrentRow` after `setSelected` collapses
+  multi-selection back to one row — select the anchor first, then
+  mark the rest selected; production code re-selects the moved block
+  range by the same recipe.
+- Automation improvement: none recorded this run. Next task:
+  Task 6, library folders + favorites + recents.
+
 ## 2026-12-12 overnight run 4: section chapters (1.12.0)
 
 - Shipped `SectionStep`: non-executing chapter headers (skipped by the

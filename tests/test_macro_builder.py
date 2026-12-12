@@ -169,6 +169,93 @@ def test_working_copy_does_not_mutate_caller_list(qtbot, tmp_path):
     assert len(dialog.result_steps()) == 2
 
 
+def _steps_dialog(qtbot, tmp_path, steps, clipboard=None):
+    runner = MacroRunner(FakeMouse(), FakeKeyboard(), screen=FakeScreen(ScreenFrame(0, 0, ())))
+    dialog = MacroBuilderDialog(
+        steps=steps,
+        runner=runner,
+        store=MacroStore(tmp_path / "m.json"),
+        pick_region=lambda: None,
+        clipboard=clipboard,
+    )
+    qtbot.addWidget(dialog)
+    dialog.show()
+    return dialog
+
+
+def _select_rows(dialog, rows):
+    dialog.step_list.clearSelection()
+    dialog.step_list.setCurrentRow(rows[0])
+    for row in rows:
+        dialog.step_list.item(row).setSelected(True)
+
+
+def test_builder_search_filters_steps(qtbot, tmp_path):
+    dialog = _steps_dialog(qtbot, tmp_path, [ClickStep(), DelayStep(250), KeyStep("a")])
+    dialog.search_edit.setText("delay")
+    assert dialog.step_list.item(0).isHidden() is True
+    assert dialog.step_list.item(1).isHidden() is False
+    assert dialog.step_list.item(2).isHidden() is True
+    dialog.search_edit.setText("")
+    assert all(not dialog.step_list.item(i).isHidden() for i in range(3))
+
+
+def test_builder_search_overrides_section_collapse(qtbot, tmp_path):
+    from steadyclick.core.macro import SectionStep
+
+    dialog = _steps_dialog(qtbot, tmp_path, [SectionStep("Alpha"), DelayStep(100), ClickStep()])
+    dialog.step_list.setCurrentRow(0)
+    dialog.section_toggle_button.click()
+    assert dialog.step_list.item(1).isHidden() is True
+    dialog.search_edit.setText("delay")
+    assert dialog.step_list.item(1).isHidden() is False  # search wins over collapse
+
+
+def test_builder_batch_delete_and_undo(qtbot, tmp_path):
+    steps = [DelayStep(100), ClickStep(), DelayStep(300)]
+    dialog = _steps_dialog(qtbot, tmp_path, steps)
+    _select_rows(dialog, [0, 2])
+    dialog.delete_button.click()
+    assert dialog.result_steps() == [ClickStep()]
+    dialog.undo_button.click()
+    assert dialog.result_steps() == steps
+
+
+def test_builder_batch_duplicate(qtbot, tmp_path):
+    dialog = _steps_dialog(qtbot, tmp_path, [DelayStep(100), ClickStep(), DelayStep(300)])
+    _select_rows(dialog, [0, 1])
+    dialog.duplicate_button.click()
+    assert dialog.result_steps() == [
+        DelayStep(100),
+        ClickStep(),
+        DelayStep(100),
+        ClickStep(),
+        DelayStep(300),
+    ]
+
+
+def test_builder_batch_move_down_up(qtbot, tmp_path):
+    steps = [DelayStep(100), DelayStep(200), DelayStep(300), DelayStep(400)]
+    dialog = _steps_dialog(qtbot, tmp_path, steps)
+    _select_rows(dialog, [1, 2])
+    dialog.move_down_button.click()
+    assert [s.ms for s in dialog.result_steps()] == [100, 400, 200, 300]
+    dialog.move_up_button.click()
+    assert [s.ms for s in dialog.result_steps()] == [100, 200, 300, 400]
+
+
+def test_builder_copy_paste_across_dialogs(qtbot, tmp_path):
+    clipboard = []
+    first = _steps_dialog(qtbot, tmp_path, [ClickStep(), DelayStep(111)], clipboard)
+    first.step_list.setCurrentRow(1)
+    first.copy_button.click()
+    second = _steps_dialog(qtbot, tmp_path, [KeyStep("b")], clipboard)
+    second.paste_button.click()
+    assert second.result_steps() == [KeyStep("b"), DelayStep(111)]
+    second.undo_button.click()
+    assert second.result_steps() == [KeyStep("b")]
+
+
 def test_inspector_edit_does_not_rebuild_whole_list(qtbot, tmp_path):
     runner = MacroRunner(FakeMouse(), FakeKeyboard(), screen=FakeScreen(ScreenFrame(0, 0, ())))
     steps = [DelayStep(100 + i) for i in range(50)]

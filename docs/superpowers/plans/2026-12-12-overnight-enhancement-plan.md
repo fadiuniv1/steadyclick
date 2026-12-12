@@ -78,15 +78,15 @@
 **Files:** `core/profiles.py` (metadata: folder per macro, favorite flag, last_used ISO; additive `"meta"`/`"folders"` keys), `ui/main_window.py` (library grid gains folder filter row, star toggles, recency sort option, profile search field)
 **Interfaces:** `MacroStore.set_folder/set_favorite/touch/list_folders/metadata()`; load and run both touch recency; corrupt meta degrades to flat list; v1 files migrate losslessly.
 
-- [ ] Tests: metadata round-trip + legacy migration, folder/favorite filters, recency ordering, rename carries metadata, corrupt meta recovery.
-- [ ] Implement; commit `feat(library): add folders, favorites, and recents`; push.
+- [x] Tests: metadata round-trip + legacy migration, folder/favorite filters, recency ordering, rename carries metadata, corrupt meta recovery.
+- [x] Implement; commit `feat(library): add folders, favorites, and recents`; push.
 
 ### Task 7: Image picker phase 2 — multi-scale + grayscale toggle
 
 **Files:** `core/imaging.py` (scale candidates 0.75×/1×/1.5× template resample, grayscale scoring flag), `core/macro.py` (`ImageMatchStep.scale_mode`, `grayscale`), `ui/macro_builder.py` (controls + test-scan score)
 **Interfaces:** backward-compatible serialization (missing keys = single-scale color); best match across scales reports the winning scale in Test scan.
 
-- [ ] Tests: finds template at 1.5× and 0.75× synthetic scales; grayscale matches luminance twins; threshold/skip/stop semantics unchanged; profiles without new keys load.
+- [x] Tests: finds template at 1.5× and 0.75× synthetic scales; grayscale matches luminance twins; threshold/skip/stop semantics unchanged; profiles without new keys load.
 - [ ] Implement; commit `feat(image): add multi-scale and grayscale template matching`; push.
 
 ### Task 8: Recording feasibility spike (plan only, no shipped code)

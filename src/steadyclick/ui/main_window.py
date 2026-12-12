@@ -127,6 +127,7 @@ class MainWindow(QMainWindow):
         self._find_palette: list = []
         self._find_palette_dirty = False
         self._builder_dialog = None
+        self._steps_clipboard: list = []
         self._trial_restore = None
         self._trial_was_running = False
         self._last_seen_clicks = 0
@@ -634,6 +635,7 @@ class MainWindow(QMainWindow):
             runner=self.macro_runner,
             store=self.macro_store,
             pick_region=self._pick_region,
+            clipboard=self._steps_clipboard,
         )
         self._builder_dialog = dialog
         dialog.finished.connect(lambda result: self._on_builder_finished(dialog, result))

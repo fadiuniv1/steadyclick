@@ -179,6 +179,10 @@ Step types:
   and jump between chapters with the outline dropdown — handy for
   long macros.
 
+The Builder also has a **step search** field, **multi-select** batch
+operations (duplicate/delete/move a whole block), and **copy/paste**
+of steps between macros.
+
 - **Repeat** — runs the whole sequence 1–1000 times (hard cap).
 - **Run macro / Dry run / Stop macro** — explicit start only. Dry run
   rehearses everything (including color scans) without clicking,

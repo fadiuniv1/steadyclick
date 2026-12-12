@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "steadyclick"
-version = "1.12.0"
+version = "1.13.0"
 description = "A safe, polished desktop autoclicker with global hotkeys and an emergency stop."
 readme = "README.md"
 requires-python = ">=3.11"

@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.13.0
+
+- **Builder search/filter:** find steps by text or type; search results
+  override section collapsing so matches inside closed chapters show.
+- **Multi-select batch ops:** Ctrl/Shift-select steps to duplicate,
+  delete, or move them as a block (selection follows the block).
+- **Copy/paste steps** between macros via a shared internal clipboard.
+- Overnight plan Task 5 of 12.
+
 ## 1.12.0
 
 - **Macro sections:** add 📁 Section headers to organize long macros
