@@ -346,6 +346,7 @@ class MacroBuilderDialog(QDialog):
         self.step_list = QListWidget(self, objectName="builderStepList")
         self.step_list.setDragDropMode(QAbstractItemView.DragDropMode.InternalMove)
         self.step_list.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
+        self.step_list.setAccessibleName("Macro steps")
         self.step_list.setDefaultDropAction(Qt.DropAction.MoveAction)
         self.step_list.model().rowsMoved.connect(lambda *_a: self._sync_from_list())
         self.step_list.currentItemChanged.connect(lambda *_a: self._on_selection_changed())
@@ -387,11 +388,12 @@ class MacroBuilderDialog(QDialog):
         QShortcut(QKeySequence.StandardKey.Undo, self).activated.connect(self._undo)
         QShortcut(QKeySequence.StandardKey.Redo, self).activated.connect(self._redo)
         QShortcut(QKeySequence("Ctrl+D"), self).activated.connect(self._duplicate_step)
-        QShortcut(QKeySequence("Del"), self).activated.connect(self._delete_step)
+        QShortcut(QKeySequence(Qt.Key.Key_Delete), self).activated.connect(self._delete_step)
 
         outline_row = QHBoxLayout()
         self.section_outline_combo = QComboBox(self, objectName="builderSectionOutline")
         self.section_outline_combo.setMinimumHeight(32)
+        self.section_outline_combo.setAccessibleName("Jump to section")
         self.section_outline_combo.currentIndexChanged.connect(self._jump_to_section)
         self.section_toggle_button = self._small_button(
             "Collapse/expand section", "builderSectionToggle"
@@ -480,14 +482,39 @@ class MacroBuilderDialog(QDialog):
 
     def _button_combo(self, name: str) -> QComboBox:
         combo = QComboBox(self, objectName=name)
+        combo.setAccessibleName(
+            {
+                "builderClickButton": "Click mouse button",
+                "builderFixedButton": "Fixed click mouse button",
+                "builderFindButton": "Find-color click mouse button",
+            }.get(name, name)
+        )
         for label, value in BUTTONS:
             combo.addItem(label, value)
         combo.setMinimumHeight(32)
         combo.currentIndexChanged.connect(lambda *_a: self._apply_inspector())
         return combo
 
+    _SPIN_LABELS = {
+        "builderDelay": "Delay in milliseconds",
+        "builderChordHold": "Hold duration in milliseconds",
+        "builderFixedX": "Fixed click X coordinate",
+        "builderFixedY": "Fixed click Y coordinate",
+        "builderMoveX": "Move X coordinate",
+        "builderMoveY": "Move Y coordinate",
+        "builderFindThreshold": "Similarity threshold percent",
+        "builderFindTolerance": "Color tolerance",
+        "builderFindOffsetX": "Custom click offset X",
+        "builderFindOffsetY": "Custom click offset Y",
+        "builderFindX": "Scan box X",
+        "builderFindY": "Scan box Y",
+        "builderFindW": "Scan box width",
+        "builderFindH": "Scan box height",
+    }
+
     def _spin(self, name: str, lo: int, hi: int, value: int = 0, suffix: str = "") -> QSpinBox:
         spin = QSpinBox(self, objectName=name)
+        spin.setAccessibleName(self._SPIN_LABELS.get(name, name))
         spin.setRange(lo, hi)
         spin.setValue(value)
         spin.setSuffix(suffix)
@@ -550,6 +577,7 @@ class MacroBuilderDialog(QDialog):
         self.key_edit = QLineEdit(self, objectName="builderKeyEdit")
         self.key_edit.setMinimumHeight(32)
         self.key_edit.setPlaceholderText("e.g. Enter, Ctrl+Shift+Q")
+        self.key_edit.setAccessibleName("Key or combination")
         self.key_edit.editingFinished.connect(self._apply_inspector)
         row = QHBoxLayout()
         row.addWidget(QLabel("Key:", self))
@@ -598,6 +626,7 @@ class MacroBuilderDialog(QDialog):
         self.find_mode_combo.addItem("Colors palette", "color")
         self.find_mode_combo.addItem("Image template", "image")
         self.find_mode_combo.setMinimumHeight(32)
+        self.find_mode_combo.setAccessibleName("Match by")
         self.find_mode_combo.currentIndexChanged.connect(self._on_find_mode_changed)
         mode_row.addWidget(self.find_mode_combo)
         mode_row.addStretch(1)
@@ -634,6 +663,7 @@ class MacroBuilderDialog(QDialog):
         self.find_click_at_combo.addItem("Top-left", "top_left")
         self.find_click_at_combo.addItem("Custom offset", "custom")
         self.find_click_at_combo.setMinimumHeight(32)
+        self.find_click_at_combo.setAccessibleName("Click point in match")
         self.find_click_at_combo.currentIndexChanged.connect(lambda *_a: self._apply_inspector())
         thresh_row.addWidget(self.find_click_at_combo)
         self.find_offset_x_spin = self._spin("builderFindOffsetX", -100_000, 100_000)
@@ -650,6 +680,7 @@ class MacroBuilderDialog(QDialog):
         self.find_scale_combo.addItem("Single (100%)", "single")
         self.find_scale_combo.addItem("Multi (75/100/150%)", "multi")
         self.find_scale_combo.setMinimumHeight(32)
+        self.find_scale_combo.setAccessibleName("Template scale search")
         self.find_scale_combo.currentIndexChanged.connect(lambda *_a: self._apply_inspector())
         scale_row.addWidget(self.find_scale_combo)
         self.find_grayscale_check = QCheckBox(
@@ -699,6 +730,7 @@ class MacroBuilderDialog(QDialog):
         box_row.addWidget(QLabel("Named box:", self))
         self.find_box_combo = QComboBox(self, objectName="builderBoxCombo")
         self.find_box_combo.setMinimumHeight(32)
+        self.find_box_combo.setAccessibleName("Named scan box")
         self.find_box_combo.setMinimumWidth(140)
         self.find_box_combo.currentIndexChanged.connect(self._find_apply_named_box)
         self.find_save_box_button = self._small_button("Save box…", "builderSaveBox")
@@ -715,6 +747,7 @@ class MacroBuilderDialog(QDialog):
         self.find_not_found_combo.addItem("If no match: skip step", "skip")
         self.find_not_found_combo.addItem("If no match: stop macro", "stop")
         self.find_not_found_combo.setMinimumHeight(32)
+        self.find_not_found_combo.setAccessibleName("If no match")
         self.find_not_found_combo.currentIndexChanged.connect(lambda *_a: self._apply_inspector())
         opt_row.addWidget(QLabel("Button:", self))
         opt_row.addWidget(self.find_button_combo)

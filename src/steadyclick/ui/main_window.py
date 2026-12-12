@@ -259,6 +259,21 @@ class MainWindow(QMainWindow):
         root.addWidget(footer_box)
 
         self.setCentralWidget(root_widget)
+        self._apply_spin_accessible_names()
+
+    def _apply_spin_accessible_names(self) -> None:
+        labels = {
+            "intervalSpin": "Click interval in milliseconds",
+            "patternEndSpin": "Pattern ending interval in milliseconds",
+            "durationSpin": "Stop after seconds",
+            "clicksSpin": "Stop after clicks",
+            "jitterSpin": "Timing variation in milliseconds",
+            "macroLoopsSpin": "Macro repeat count",
+        }
+        for obj_name, label in labels.items():
+            widget = self.findChild(QSpinBox, obj_name)
+            if widget is not None:
+                widget.setAccessibleName(label)
 
     def _build_interval_group(self) -> QWidget:
         group = QGroupBox("Click interval", self)
@@ -527,6 +542,7 @@ class MainWindow(QMainWindow):
         layout.addLayout(header)
 
         self.macro_step_list = QListWidget(self, objectName="macroStepList")
+        self.macro_step_list.setAccessibleName("Macro steps")
         self.macro_step_list.setMaximumHeight(110)
         self.macro_step_list.setDragDropMode(QAbstractItemView.DragDropMode.InternalMove)
         self.macro_step_list.setDefaultDropAction(Qt.DropAction.MoveAction)
@@ -581,6 +597,7 @@ class MainWindow(QMainWindow):
         self.macro_save_button.setMinimumHeight(32)
         self.macro_save_button.clicked.connect(self._macro_save_profile)
         self.macro_profile_combo = QComboBox(self, objectName="macroProfileCombo")
+        self.macro_profile_combo.setAccessibleName("Saved macro profile")
         self.macro_profile_combo.setMinimumHeight(32)
         self.macro_profile_combo.setMinimumWidth(130)
         self.macro_load_button = QPushButton("Load", self, objectName="macroLoadButton")
@@ -607,6 +624,7 @@ class MainWindow(QMainWindow):
         filter_row = QHBoxLayout()
         self.macro_folder_combo = QComboBox(self, objectName="macroFolderCombo")
         self.macro_folder_combo.setMinimumHeight(32)
+        self.macro_folder_combo.setAccessibleName("Filter macros by folder or view")
         self.macro_folder_combo.currentIndexChanged.connect(
             lambda *_a: self._refresh_macro_library()
         )
@@ -789,6 +807,7 @@ class MainWindow(QMainWindow):
             star.setFixedSize(28, 28)
             star.setAccessibleName(f"Favorite {name}")
             star.setToolTip("Toggle favorite" if not meta.favorite else "Remove favorite")
+            star.setAccessibleName(f"Favorite {name}")
             star.clicked.connect(lambda _checked=False, n=name: self._macro_toggle_favorite(n))
             title_row.addWidget(title, 1)
             title_row.addWidget(star)

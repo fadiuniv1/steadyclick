@@ -117,8 +117,8 @@
 **Files:** `ui/theme.py`, `ui/main_window.py`, `ui/macro_builder.py`, `ui/settings_dialog.py`; tests across GUI suites
 **Interfaces:** every interactive widget has an accessible name (automated audit test walking the widget tree); tab order follows visual order in all dialogs; rendered screenshots at 150% text scale and 200% display scale reviewed for clipping; reduced-motion honored by pulse/animations (additions must check it).
 
-- [ ] Tests: accessible-name audit passes; keyboard-only open-builder/add/run/stop flow via QTest keys; scale screenshots inspected.
-- [ ] Fix gaps found; commit `feat(a11y): complete keyboard and screen-reader audit`; push.
+- [x] Tests: accessible-name audit passes; keyboard-only open-builder/add/run/stop flow via QTest keys; scale screenshots inspected.
+- [x] Fix gaps found; commit `feat(a11y): complete keyboard and screen-reader audit`; push.
 
 ### Task 12: Performance & packaging sweep
 

@@ -133,7 +133,8 @@ summary, and safety notes.
 
 **Fonts & sizes:** Settings → Appearance offers text size (85–150%),
 density (Comfortable/Compact), the bundled Atkinson Hyperlegible font
-or your system default, and a high-contrast theme.
+or your system default, and a high-contrast theme. All controls are
+screen-reader named and keyboard operable.
 
 ### Macros
 

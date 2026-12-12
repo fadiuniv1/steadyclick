@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.18.0
+
+- **Accessibility sweep:** every interactive control in the main
+  window, Macro Builder, and Settings now has an accessible name
+  (enforced by an automated widget-tree audit test); keyboard-only
+  flows verified (spin-box arrows, Delete in the step list); layout
+  reviewed at 150% text scale in the minimum window — content scrolls,
+  sticky actions stay fully readable.
+- Overnight plan Task 11 of 12.
+
 ## 1.17.0
 
 - **Builder templates:** one-click preset sequences (Click ×3,

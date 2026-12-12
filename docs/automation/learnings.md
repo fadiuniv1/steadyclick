@@ -226,6 +226,20 @@ generalises.
 - Automation improvement: none recorded this run. Next task:
   Task 11, accessibility & scaling sweep.
 
+## 2026-12-12 overnight run 11: accessibility & scaling sweep (1.18.0)
+
+- Added an automated accessible-name audit (`tests/test_accessibility.py`)
+  walking the main window, Builder, and Settings trees; it found
+  unlabeled spin boxes/combos/lists and unnamed hotkey fields, all now
+  named (central spin-label map in the Builder, per-spin names in the
+  main window, star/folder buttons named). Settings passed as-is.
+- Keyboard flows verified with QTest (spin arrows change values,
+  Delete removes the selected builder step via the dialog shortcut).
+- Visual scale check at 150% text in a 480×420 window: content scrolls,
+  sticky Start/Stop-now and header stay fully readable; no overlap.
+- Automation improvement: none recorded this run. Next task:
+  Task 12, performance & packaging sweep.
+
 ## 2026-12-12 overnight run 7: image multi-scale + grayscale (1.15.0)
 
 - Shipped multi-scale template search (0.75×/1×/1.5×, closest-to-1.0
