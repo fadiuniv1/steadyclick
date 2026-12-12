@@ -286,6 +286,7 @@ class MainWindow(QMainWindow):
         self.click_mode_combo.addItem("Toggle", "toggle")
         self.click_mode_combo.addItem("Burst", "burst")
         self.click_mode_combo.addItem("Timed", "timed")
+        self.click_mode_combo.addItem("Hold", "hold")
         self.click_mode_combo.setMinimumHeight(32)
         self.click_mode_combo.currentIndexChanged.connect(self._on_click_mode_changed)
         mode_row.addWidget(self.click_mode_combo)

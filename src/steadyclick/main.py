@@ -44,9 +44,10 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--mode",
-        choices=("toggle", "burst", "timed"),
+        choices=("toggle", "burst", "timed", "hold"),
         default="toggle",
-        help="Click mode: toggle with F6, burst of --max-clicks, or timed for --duration.",
+        help="Click mode: toggle with F6, burst of --max-clicks, timed for "
+        "--duration, or hold F6 to click only while held.",
     )
     parser.add_argument(
         "--pattern",
@@ -83,8 +84,9 @@ def run_cli(args: argparse.Namespace) -> int:
 
     clicker = Clicker(create_mouse())
     hotkeys = None
+    hold_hotkey = None
     if not args.no_hotkeys:
-        from steadyclick.core.hotkeys import HotkeyBindings, HotkeyManager
+        from steadyclick.core.hotkeys import HoldHotkey, HotkeyBindings, HotkeyManager
 
         hotkeys = HotkeyManager(
             HotkeyBindings(),
@@ -100,6 +102,17 @@ def run_cli(args: argparse.Namespace) -> int:
         errors = hotkeys.register()
         if errors:
             print("Warning: " + " ".join(errors), file=sys.stderr)
+        if args.mode == "hold":
+            hold_hotkey = HoldHotkey(
+                HotkeyBindings().toggle,
+                on_press=lambda: (
+                    clicker.start(config) if not clicker.snapshot().is_running else None
+                ),
+                on_release=lambda: clicker.stop() if clicker.snapshot().is_running else None,
+            )
+            hold_errors = hold_hotkey.register()
+            if hold_errors:
+                print("Warning: " + " ".join(hold_errors), file=sys.stderr)
 
     def _signal_handler(_signum, _frame):
         clicker.panic_stop()
@@ -108,28 +121,47 @@ def run_cli(args: argparse.Namespace) -> int:
     if hasattr(signal, "SIGTERM"):
         signal.signal(signal.SIGTERM, _signal_handler)
 
-    print(
-        f"SteadyClick CLI: clicking every {config.interval_ms} ms "
-        f"({config.button.value}). Press F6 to start/stop, F12 to stop now, "
-        "Ctrl+C to exit.",
-        flush=True,
-    )
-    clicker.start(config)
+    if config.mode == "hold":
+        print(
+            f"SteadyClick CLI (hold): hold F6 to click every {config.interval_ms} ms "
+            f"({config.button.value}); release to stop. F12 stops now, Ctrl+C exits.",
+            flush=True,
+        )
+        try:
+            while True:
+                time.sleep(0.1)
+        except KeyboardInterrupt:
+            clicker.panic_stop()
+    else:
+        print(
+            f"SteadyClick CLI: clicking every {config.interval_ms} ms "
+            f"({config.button.value}). Press F6 to start/stop, F12 to stop now, "
+            "Ctrl+C to exit.",
+            flush=True,
+        )
+        clicker.start(config)
+        try:
+            while clicker.snapshot().is_running or clicker.snapshot().state.value == "error":
+                time.sleep(0.1)
+                if (
+                    clicker.snapshot().state.value == "stopped"
+                    and clicker.snapshot().clicks_this_run
+                ):
+                    break
+                if clicker.snapshot().state.value == "error":
+                    break
+        except KeyboardInterrupt:
+            clicker.panic_stop()
     try:
-        while clicker.snapshot().is_running or clicker.snapshot().state.value == "error":
-            time.sleep(0.1)
-            if clicker.snapshot().state.value == "stopped" and clicker.snapshot().clicks_this_run:
-                break
-            if clicker.snapshot().state.value == "error":
-                break
-    except KeyboardInterrupt:
-        clicker.panic_stop()
+        pass
     finally:
         snap = clicker.snapshot()
         print(
             f"Stopped after {snap.clicks_this_run} clicks ({snap.last_stop_reason.value}).",
             flush=True,
         )
+        if hold_hotkey is not None:
+            hold_hotkey.unregister_all()
         if hotkeys is not None:
             hotkeys.unregister_all()
         clicker.shutdown()

@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.9.0
+
+- **Hold-to-repeat click mode:** hold the toggle hotkey (default F6) to
+  click only while held; releasing stops instantly. Available in the
+  Mode combo and CLI (`--mode hold`). Panic still wins mid-hold, and
+  existing limits still apply.
+- Overnight plan Task 1 of 12
+  (`docs/superpowers/plans/2026-12-12-overnight-enhancement-plan.md`).
+
 ## 1.8.1
 
 - **Critical coordinate fix:** on scaled displays (e.g. 125%), moves

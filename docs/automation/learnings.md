@@ -108,6 +108,21 @@ generalises.
 - Shipped builder undo/redo (structural + first-edit-per-selection
   checkpoints, 50 deep) as the enhancement portion of this cycle.
 
+## 2026-12-12 01:5x — Overnight automation run 1 (manual kickoff): hold-to-repeat (1.9.0)
+
+- Picked overnight plan Task 1. Shipped `HoldHotkey` (press/release
+  adapter with modifier tracking, fake-listener tests), GUI Hold mode,
+  CLI `--mode hold` (waits for the key instead of auto-starting), and
+  app wiring where the toggle callback and hold listener cooperate
+  idempotently (press starts once regardless of event order; release
+  stops only in hold mode).
+- Automation improvement for next run: the preflight "clean tree"
+  check should treat in-progress plan-task tests from a manual kickoff
+  as the picked task rather than a hard stop — recorded here; the
+  overnight prompt already says to continue from this session. No
+  guardrail changes.
+- Next task: Task 2, click feedback pulse + trial runs + test pad.
+
 ## 2026-12-11 — Manual runbook cycle 7: image picker (1.8.0)
 
 - User asked to build the roadmapped image picker now. Shipped

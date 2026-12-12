@@ -15,7 +15,7 @@ from PySide6.QtWidgets import QApplication, QMessageBox
 
 from steadyclick.core.clicker import Clicker, ClickerConfig
 from steadyclick.core.config import AppConfig, load_config, save_config
-from steadyclick.core.hotkeys import HotkeyManager
+from steadyclick.core.hotkeys import HoldHotkey, HotkeyManager
 from steadyclick.core.keyboard import create_keyboard
 from steadyclick.core.macro import MacroRunner
 from steadyclick.core.mouse import create_mouse
@@ -81,6 +81,7 @@ class SteadyClickApp(QObject):
         keyboard=None,
         macro_store=None,
         screen=None,
+        hold_factory=None,
         hotkey_factory=None,
         parent=None,
     ) -> None:
@@ -142,6 +143,13 @@ class SteadyClickApp(QObject):
             listener_factory=hotkey_factory,
         )
         errors = self.hotkeys.register()
+        self.hold_hotkey = HoldHotkey(
+            self.config.hotkeys.toggle,
+            self._hold_press,
+            self._hold_release,
+            listener_factory=hold_factory,
+        )
+        errors = errors + self.hold_hotkey.register()
         self.hotkey_errors = errors
         if errors:
             self.window.show_error(
@@ -183,11 +191,27 @@ class SteadyClickApp(QObject):
         if window is not None:
             window._update_macro_status()
 
+    def _hold_press(self) -> None:
+        # Only meaningful in hold mode; in toggle modes the regular
+        # GlobalHotKeys toggle callback owns the same key press.
+        if self.window.config_from_widgets().mode != "hold":
+            return
+        if not self.clicker.snapshot().is_running:
+            self._start_from_hotkey_config(self.window.config_from_widgets())
+
+    def _hold_release(self) -> None:
+        if self.window.config_from_widgets().mode != "hold":
+            return
+        if self.clicker.snapshot().is_running:
+            self.clicker.stop()
+
     def _toggle_from_hotkey(self) -> None:
         if self.clicker.snapshot().is_running:
             self.clicker.stop()
             return
-        cfg = self.window.config_from_widgets()
+        self._start_from_hotkey_config(self.window.config_from_widgets())
+
+    def _start_from_hotkey_config(self, cfg) -> None:
         clicker_cfg = ClickerConfig(
             interval_ms=cfg.interval_ms,
             button=cfg.button,
@@ -313,6 +337,7 @@ class SteadyClickApp(QObject):
         with contextlib.suppress(Exception):
             self._save_config_now()
         self.hotkeys.unregister_all()
+        self.hold_hotkey.unregister_all()
         self.macro_runner.shutdown()
         self.clicker.shutdown()
         self.tray.hide()

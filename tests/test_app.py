@@ -23,6 +23,20 @@ class FakeListener:
         self.stopped = True
 
 
+class FakeHoldListener:
+    def __init__(self, on_press, on_release):
+        self.on_press = on_press
+        self.on_release = on_release
+        self.started = False
+        self.stopped = False
+
+    def start(self):
+        self.started = True
+
+    def stop(self):
+        self.stopped = True
+
+
 @pytest.fixture
 def rig(qapp, qtbot, tmp_path):
     mouse = FakeMouse()
@@ -33,13 +47,20 @@ def rig(qapp, qtbot, tmp_path):
         made["listener"] = listener
         return listener
 
+    def hold_factory(on_press, on_release):
+        listener = FakeHoldListener(on_press, on_release)
+        made["hold"] = listener
+        return listener
+
     controller = SteadyClickApp(
         qapp,
         AppConfig(interval_ms=50, max_clicks=None, max_duration_ms=None),
         config_path=tmp_path / "config.toml",
         mouse=mouse,
         hotkey_factory=factory,
+        hold_factory=hold_factory,
     )
+    controller._test_made = made
     controller.window.show()
     yield controller, mouse, made["listener"]
     controller.shutdown()
@@ -108,6 +129,28 @@ def test_f12_panic_stops_macro_too(rig):
     listener.callbacks["<f12>"]()
     assert wait_until(lambda: controller.macro_runner.snapshot().state.value == "stopped")
     assert mouse.count == 0
+
+
+def test_hold_mode_press_starts_release_stops(rig):
+    controller, mouse, _listener = rig
+    hold_listener = controller._test_made["hold"]
+    assert hold_listener.started
+    # Switch the window to hold mode (as the Mode combo would).
+    controller.window.click_mode_combo.setCurrentIndex(
+        controller.window.click_mode_combo.findData("hold")
+    )
+    from types import SimpleNamespace
+
+    f6 = SimpleNamespace(name="f6", char=None)
+    hold_listener.on_press(f6)
+    assert wait_until(lambda: mouse.count >= 2)
+    hold_listener.on_release(f6)
+    assert wait_until(lambda: controller.clicker.snapshot().state.value == "stopped")
+    n = mouse.count
+    import time
+
+    time.sleep(0.15)
+    assert mouse.count == n
 
 
 def test_cli_parser_defaults_and_bounds():

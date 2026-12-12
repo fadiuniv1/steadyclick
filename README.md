@@ -101,7 +101,8 @@ emergency-stop button in the window and tray always works.
 
 - **Interval:** 50–5000 ms (slider, spin box, +/− buttons, presets, hotkeys).
 - **Click mode:** Toggle (F6), **Burst** (exactly N clicks, then stops),
-  or **Timed** (runs for the set duration). **Pattern:** Steady,
+  **Timed** (runs for the set duration), or **Hold** (clicks only while
+  the toggle hotkey is held down; releasing stops instantly). **Pattern:** Steady,
   Ramp-up/down between the interval and a pattern-end value, or Pulse
   (10 clicks, short pause, repeat). CLI mirrors this with `--mode`,
   `--pattern`, and `--pattern-end`.

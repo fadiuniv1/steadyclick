@@ -1,6 +1,6 @@
 # Overnight Enhancement Plan (2026-12-12)
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use subagent-driven-development (recommended) or executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use subagent-driven-development (recommended) or executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** Work through this queue overnight from the main session — one task per automation run — enhancing GUI/UX, clicks, macro management, and the automation itself, committing and pushing after every task until the queue is exhausted or the automation expires (2026-12-12 10:00 +02:00).
 
@@ -37,8 +37,8 @@
 
 **Interfaces:** `HoldKeyListener` protocol (`on_press(spec)`, `on_release(spec)` callbacks) + pynput `Listener` production impl behind `HotkeyManager`-style injection; mode combo gains `Hold` (data `hold`); GUI start/stop button uses press-and-hold insensitive default (hotkey-driven); panic still wins mid-hold.
 
-- [ ] Tests first: fake hold listener — press starts, release stops, panic during hold stops + releases button, release-without-press no-op, shutdown unregisters.
-- [ ] Implement adapter + wiring; mode combo + config persistence (`mode=hold` already schema-valid).
+- [x] Tests first: fake hold listener — press starts, release stops, panic during hold stops + releases button, release-without-press no-op, shutdown unregisters.
+- [x] Implement adapter + wiring; mode combo + config persistence (`mode=hold` already schema-valid).
 - [ ] Verify: targeted + full suite, ruff; commit `feat(clicks): add hold-to-repeat mode`; push.
 
 ### Task 2: Click feedback ring + trial buttons + test pad

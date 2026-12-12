@@ -215,3 +215,101 @@ class HotkeyManager:
     def unregister_all(self) -> None:
         with self._lock:
             self._stop_locked()
+
+
+def _default_hold_factory(on_press, on_release):
+    from pynput import keyboard  # imported lazily, at registration time
+
+    return keyboard.Listener(on_press=on_press, on_release=on_release)
+
+
+_MODIFIER_TOKENS = {"<ctrl>", "<shift>", "<alt>", "<cmd>"}
+
+
+class HoldHotkey:
+    """Press-and-hold hotkey: fires on_press while held, on_release on key-up.
+
+    Matches a human spec like ``F6`` or ``Ctrl+Shift+Q`` against raw
+    keyboard events (duck-typed: objects with `.name` for special keys or
+    `.char` for character keys, which covers pynput Key/KeyCode).
+    """
+
+    def __init__(
+        self,
+        spec: str,
+        on_press: Callable[[], None],
+        on_release: Callable[[], None],
+        listener_factory=None,
+    ) -> None:
+        canonical = normalize_hotkey(spec)
+        parts = human_to_pynput(canonical).split("+")
+        self._modifiers = {p for p in parts[:-1] if p in _MODIFIER_TOKENS}
+        self._key_token = parts[-1]
+        self._on_press_cb = on_press
+        self._on_release_cb = on_release
+        self._factory = listener_factory or _default_hold_factory
+        self._pressed_modifiers: set[str] = set()
+        self._listener = None
+
+    @staticmethod
+    def _token_for(key) -> str | None:
+        name = getattr(key, "name", None)
+        if isinstance(name, str) and name:
+            return f"<{name}>"
+        char = getattr(key, "char", None)
+        if isinstance(char, str) and char:
+            return char.lower()
+        return None
+
+    @staticmethod
+    def _modifier_token_for(key) -> str | None:
+        name = getattr(key, "name", None)
+        if not isinstance(name, str) or not name:
+            return None
+        lowered = name.lower()
+        if lowered.startswith("ctrl"):
+            return "<ctrl>"
+        if lowered.startswith("shift"):
+            return "<shift>"
+        if lowered.startswith("alt"):
+            return "<alt>"
+        if lowered.startswith(("cmd", "meta", "win", "super")):
+            return "<cmd>"
+        return None
+
+    def _handle_press(self, key) -> None:
+        modifier = self._modifier_token_for(key)
+        if modifier is not None and modifier in self._modifiers:
+            self._pressed_modifiers.add(modifier)
+            return
+        if self._token_for(key) == self._key_token and self._modifiers <= self._pressed_modifiers:
+            self._on_press_cb()
+
+    def _handle_release(self, key) -> None:
+        modifier = self._modifier_token_for(key)
+        if modifier is not None and modifier in self._modifiers:
+            self._pressed_modifiers.discard(modifier)
+            return
+        if self._token_for(key) == self._key_token and self._modifiers <= self._pressed_modifiers:
+            self._on_release_cb()
+
+    def register(self) -> list[str]:
+        errors: list[str] = []
+        try:
+            self._listener = self._factory(self._handle_press, self._handle_release)
+            self._listener.start()
+        except Exception as exc:
+            errors.append(f"Could not register hold hotkey: {exc}")
+            with suppress(Exception):
+                if self._listener is not None:
+                    self._listener.stop()
+            self._listener = None
+            return errors
+        return errors
+
+    def unregister_all(self) -> None:
+        if self._listener is not None:
+            with suppress(Exception):
+                self._listener.stop()
+            self._listener = None
+        self._pressed_modifiers.clear()
