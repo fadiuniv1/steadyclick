@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.11.0
+
+- **Tabbed Settings:** Hotkeys / Appearance / Behavior tabs keep the
+  dialog short; validation and reset work across tabs unchanged.
+- **Persisted window geometry:** size and position are saved with your
+  settings and restored on launch, clamped to the window minimums and
+  to screens that are actually connected (off-screen restores fall
+  back to defaults).
+- Overnight plan Task 3 of 12.
+
 ## 1.10.0
 
 - **Click feedback pulse:** an optional ring drawn where clicks land

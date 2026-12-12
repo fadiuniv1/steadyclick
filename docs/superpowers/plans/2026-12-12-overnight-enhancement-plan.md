@@ -54,15 +54,15 @@
 **Files:** `ui/settings_dialog.py` (tabs: Appearance/Clicks/Macros & hotkeys/Safety), `core/config.py` (`window_x/y/w/h`), `app.py` (save geometry on close, restore clamped to current screens)
 **Interfaces:** existing settings controls migrated into tabs verbatim (hotkey capture/validation, appearance controls from 1.6); geometry clamped to ≥480×420 and intersected with available screens on restore.
 
-- [ ] Tests: tabs exist with expected controls; geometry round-trips and clamps off-screen values; corrupted geometry falls back to defaults.
-- [ ] Implement; commit `feat(gui): tabbed settings and persisted window geometry`; push.
+- [x] Tests: tabs exist with expected controls; geometry round-trips and clamps off-screen values; corrupted geometry falls back to defaults.
+- [x] Implement; commit `feat(gui): tabbed settings and persisted window geometry`; push.
 
 ### Task 4: SectionStep chapters for long macros
 
 **Files:** `core/macro.py` (`SectionStep`), `ui/macro_builder.py` (collapse/expand, outline jump, numbering), `ui/main_window.py` (panel list icons)
 **Interfaces:** `SectionStep(name)` non-executing, serialize `{"type":"section"}`; builder: sections render as headers, collapse hides followers until next section (session state), outline combo lists sections and selects on jump; sections-only macro still refuses to run.
 
-- [ ] Tests: round-trip, runner skips sections everywhere, collapse state in builder, outline jump selects the section row, undo covers section add/remove.
+- [x] Tests: round-trip, runner skips sections everywhere, collapse state in builder, outline jump selects the section row, undo covers section add/remove.
 - [ ] Implement; commit `feat(macro): add section chapters for long macros`; push.
 
 ### Task 5: Builder search/filter + multi-select batch ops + copy/paste

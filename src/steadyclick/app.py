@@ -24,7 +24,7 @@ from steadyclick.core.safety import STEP_MS
 from steadyclick.core.screen import QtScreenCapture
 from steadyclick.core.state import ClickerSnapshot
 from steadyclick.platform.windows import foreground_window, is_foreground
-from steadyclick.ui.main_window import MainWindow
+from steadyclick.ui.main_window import MainWindow, clamped_window_geometry
 from steadyclick.ui.settings_dialog import SettingsDialog
 from steadyclick.ui.theme import build_stylesheet, register_bundled_fonts
 from steadyclick.ui.tray import TrayIcon, make_app_icon
@@ -254,6 +254,7 @@ class SteadyClickApp(QObject):
     def _save_config_now(self) -> None:
         try:
             cfg = self.window.config_from_widgets()
+            geo = self.window.geometry()
             cfg = replace(
                 cfg,
                 hotkeys=self.config.hotkeys,
@@ -264,6 +265,10 @@ class SteadyClickApp(QObject):
                 font_family=self.config.font_family,
                 click_feedback=self.config.click_feedback,
                 reduce_motion=self.config.reduce_motion,
+                window_x=geo.x(),
+                window_y=geo.y(),
+                window_width=geo.width(),
+                window_height=geo.height(),
             )
             save_config(cfg, self.config_path)
             self.config = cfg.sanitized()
@@ -332,6 +337,19 @@ class SteadyClickApp(QObject):
 
     # -- lifecycle ----------------------------------------------------------------------
     def start(self) -> None:
+        screens = [
+            (s.geometry().x(), s.geometry().y(), s.geometry().width(), s.geometry().height())
+            for s in QGuiApplication.screens()
+        ]
+        restored = clamped_window_geometry(
+            self.config.window_x,
+            self.config.window_y,
+            self.config.window_width,
+            self.config.window_height,
+            screens,
+        )
+        if restored is not None:
+            self.window.setGeometry(*restored)
         self.window.show()
         self.window.raise_()
         if self.hotkey_errors:

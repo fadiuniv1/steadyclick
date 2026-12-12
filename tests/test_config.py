@@ -89,6 +89,21 @@ def test_atomic_save_preserves_valid_file_on_failure(tmp_path, monkeypatch):
     assert p.read_text(encoding="utf-8") == before
 
 
+def test_window_geometry_defaults_and_clamps():
+    c = AppConfig()
+    assert (c.window_x, c.window_y, c.window_width, c.window_height) == (0, 0, 560, 600)
+    clamped = AppConfig.from_dict(
+        {"window_x": -5000, "window_y": 99999, "window_width": 100, "window_height": 99999}
+    )
+    assert clamped.window_width == 480
+    assert clamped.window_height == 10_000
+    assert clamped.window_x == -5000
+    assert clamped.window_y == 10_000
+    bad = AppConfig.from_dict({"window_width": "wide", "window_height": None})
+    assert bad.window_width == 560
+    assert bad.window_height == 600
+
+
 def test_click_feedback_defaults():
     c = AppConfig()
     assert c.click_feedback is True

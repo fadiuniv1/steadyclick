@@ -173,3 +173,14 @@ generalises.
   the registration result.
 - QListWidget selection can be absent before first show; select row 0
   explicitly at dialog construction so inspector wiring is live.
+
+## 2026-12-12 overnight run 3: tabbed settings + geometry (1.11.0)
+
+- Settings split into Hotkeys/Appearance/Behavior tabs with all
+  existing controls, validation, and reset preserved verbatim.
+- Window geometry persisted in AppConfig (clamped ≥480×420, positions
+  ±10000) and restored only when it intersects a connected screen;
+  saved on every config save from the live window geometry.
+- Automation improvement: none needed this run — preflight and
+  one-task cadence worked as-is. Next task: Task 4, SectionStep
+  chapters for long macros.

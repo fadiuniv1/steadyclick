@@ -25,6 +25,16 @@ DENSITIES = ("comfortable", "compact")
 FONT_FAMILIES = ("atkinson", "system")
 
 
+def _clamp_dim(value: object, lo: int, hi: int, default: int) -> int:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return default
+    return max(lo, min(hi, int(value)))
+
+
+def _clamp_pos(value: object) -> int:
+    return _clamp_dim(value, -10_000, 10_000, 0)
+
+
 def _clamp_text_scale(value: object) -> int:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         return 100
@@ -57,6 +67,10 @@ class AppConfig:
     mode: str = "toggle"
     pattern: str = "steady"
     pattern_end_ms: int | None = None
+    window_x: int = 0
+    window_y: int = 0
+    window_width: int = 560
+    window_height: int = 600
     click_feedback: bool = True
     reduce_motion: bool = False
     hotkeys: HotkeyBindings = field(default_factory=HotkeyBindings)
@@ -101,6 +115,10 @@ class AppConfig:
             close_to_tray=bool(self.close_to_tray),
             click_feedback=bool(self.click_feedback),
             reduce_motion=bool(self.reduce_motion),
+            window_x=_clamp_pos(self.window_x),
+            window_y=_clamp_pos(self.window_y),
+            window_width=_clamp_dim(self.window_width, 480, 10_000, 560),
+            window_height=_clamp_dim(self.window_height, 420, 10_000, 600),
         )
         # Duplicate hotkeys must never reach the hotkey manager.
         try:
@@ -128,6 +146,10 @@ class AppConfig:
             "pattern_end_ms": c.pattern_end_ms if c.pattern_end_ms is not None else 0,
             "click_feedback": c.click_feedback,
             "reduce_motion": c.reduce_motion,
+            "window_x": c.window_x,
+            "window_y": c.window_y,
+            "window_width": c.window_width,
+            "window_height": c.window_height,
             "hotkeys": {
                 "toggle": c.hotkeys.toggle,
                 "panic": c.hotkeys.panic,
@@ -171,6 +193,12 @@ class AppConfig:
             font_family=str(data.get("font_family", base.font_family)),
             click_feedback=bool(data.get("click_feedback", base.click_feedback)),
             reduce_motion=bool(data.get("reduce_motion", base.reduce_motion)),
+            window_x=_clamp_pos(data.get("window_x", base.window_x)),
+            window_y=_clamp_pos(data.get("window_y", base.window_y)),
+            window_width=_clamp_dim(data.get("window_width", base.window_width), 480, 10_000, 560),
+            window_height=_clamp_dim(
+                data.get("window_height", base.window_height), 420, 10_000, 600
+            ),
             mode=str(data.get("mode", base.mode)),
             pattern=str(data.get("pattern", base.pattern)),
             pattern_end_ms=(

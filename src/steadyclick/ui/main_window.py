@@ -67,6 +67,38 @@ from steadyclick.ui.collapsible import CollapsibleSection
 from steadyclick.ui.macro_builder import MacroBuilderDialog, step_icon
 from steadyclick.ui.region_picker import RegionPickerDialog
 
+MIN_WINDOW_WIDTH = 480
+MIN_WINDOW_HEIGHT = 420
+
+
+def clamped_window_geometry(x, y, w, h, screens):
+    """Clamp saved window geometry to minimums and current screens.
+
+    Returns (x, y, w, h) when the rect intersects at least one
+    screen (or no screen list is given), else None so the caller
+    falls back to defaults. Width/height are raised to the
+    window minimums; position is clamped to ±10000.
+    """
+
+    def _int(value, default):
+        return (
+            int(value)
+            if isinstance(value, (int, float)) and not isinstance(value, bool)
+            else default
+        )
+
+    w = max(MIN_WINDOW_WIDTH, min(10_000, _int(w, 560)))
+    h = max(MIN_WINDOW_HEIGHT, min(10_000, _int(h, 600)))
+    x = max(-10_000, min(10_000, _int(x, 0)))
+    y = max(-10_000, min(10_000, _int(y, 0)))
+    if screens:
+        intersects = any(
+            x < sx + sw and x + w > sx and y < sy + sh and y + h > sy for sx, sy, sw, sh in screens
+        )
+        if not intersects:
+            return None
+    return (x, y, w, h)
+
 
 class MainWindow(QMainWindow):
     config_changed = Signal(object)  # AppConfig
@@ -104,7 +136,7 @@ class MainWindow(QMainWindow):
         self._syncing = False
 
         self.setWindowTitle("SteadyClick")
-        self.setMinimumSize(480, 420)
+        self.setMinimumSize(MIN_WINDOW_WIDTH, MIN_WINDOW_HEIGHT)
         self.resize(560, 600)
         self._build_ui()
         self.set_config(self._base_config)

@@ -167,6 +167,20 @@ def test_close_to_tray_hides_instead_of_closing(rig, qtbot):
     assert not window.isVisible()
 
 
+def test_clamped_window_geometry():
+    from steadyclick.ui.main_window import clamped_window_geometry
+
+    screens = [(0, 0, 1920, 1080)]
+    assert clamped_window_geometry(10, 10, 560, 600, screens) == (10, 10, 560, 600)
+    # Too small -> raised to minimums; partially offscreen -> kept (intersects).
+    assert clamped_window_geometry(-100, 0, 100, 100, screens) == (-100, 0, 480, 420)
+    # Fully offscreen -> None (caller falls back to defaults).
+    assert clamped_window_geometry(5000, 5000, 560, 600, screens) is None
+    # Second monitor with negative origin.
+    screens2 = [(0, 0, 1920, 1080), (-1920, 0, 1920, 1080)]
+    assert clamped_window_geometry(-1500, 20, 560, 600, screens2) == (-1500, 20, 560, 600)
+
+
 def test_window_is_compact(rig, qtbot):
     _, _, window = rig
     assert window.minimumSize().width() <= 520

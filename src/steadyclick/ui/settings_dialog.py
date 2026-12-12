@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QPushButton,
+    QTabWidget,
     QVBoxLayout,
     QWidget,
 )
@@ -50,13 +51,24 @@ class SettingsDialog(QDialog):
         self._record_buttons: dict[str, QPushButton] = {}
 
         root = QVBoxLayout(self)
+        self.tabs = QTabWidget(self, objectName="settingsTabs")
+        self.hotkeys_page = QWidget(self)
+        hotkeys_layout = QVBoxLayout(self.hotkeys_page)
+        self.appearance_page = QWidget(self)
+        appearance_layout = QVBoxLayout(self.appearance_page)
+        self.behavior_page = QWidget(self)
+        behavior_layout = QVBoxLayout(self.behavior_page)
+        self.tabs.addTab(self.hotkeys_page, "Hotkeys")
+        self.tabs.addTab(self.appearance_page, "Appearance")
+        self.tabs.addTab(self.behavior_page, "Behavior")
+        root.addWidget(self.tabs)
         intro = QLabel(
             "Choose a key combination for each action. SteadyClick checks for "
             "duplicates before anything is applied.",
             self,
         )
         intro.setWordWrap(True)
-        root.addWidget(intro)
+        hotkeys_layout.addWidget(intro)
 
         form = QFormLayout()
         for action, label in ACTIONS:
@@ -75,11 +87,11 @@ class SettingsDialog(QDialog):
             form.addRow(label, row)
             self._edits[action] = edit
             self._record_buttons[action] = capture
-        root.addLayout(form)
+        hotkeys_layout.addLayout(form)
 
         self.validation_label = QLabel("", self)
         self.validation_label.setWordWrap(True)
-        root.addWidget(self.validation_label)
+        hotkeys_layout.addWidget(self.validation_label)
 
         self.theme_combo = QComboBox(objectName="themeCombo", parent=self)
         for label, value in (
@@ -115,7 +127,7 @@ class SettingsDialog(QDialog):
         form2.addRow("Text size", self.text_scale_combo)
         form2.addRow("Density", self.density_combo)
         form2.addRow("Font", self.font_combo)
-        root.addLayout(form2)
+        appearance_layout.addLayout(form2)
 
         self.close_to_tray_check = QCheckBox(
             "Keep running in the tray when the window is closed",
@@ -123,7 +135,8 @@ class SettingsDialog(QDialog):
             parent=self,
         )
         self.close_to_tray_check.setChecked(close_to_tray)
-        root.addWidget(self.close_to_tray_check)
+        behavior_layout.addWidget(self.close_to_tray_check)
+        behavior_layout.addStretch(1)
 
         self.click_feedback_check = QCheckBox(
             "Show a pulse ring where clicks land",
@@ -131,14 +144,14 @@ class SettingsDialog(QDialog):
             parent=self,
         )
         self.click_feedback_check.setChecked(click_feedback)
-        root.addWidget(self.click_feedback_check)
+        appearance_layout.addWidget(self.click_feedback_check)
         self.reduce_motion_check = QCheckBox(
             "Reduce motion (disable pulse/animation)",
             objectName="reduceMotionCheck",
             parent=self,
         )
         self.reduce_motion_check.setChecked(reduce_motion)
-        root.addWidget(self.reduce_motion_check)
+        appearance_layout.addWidget(self.reduce_motion_check)
 
         reset_button = QPushButton("Reset hotkeys and settings to defaults", self)
         reset_button.clicked.connect(self._reset_defaults)

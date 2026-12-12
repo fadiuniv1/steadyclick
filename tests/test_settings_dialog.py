@@ -15,6 +15,28 @@ def dialog(qtbot):
     return d
 
 
+def test_settings_dialog_has_tabs(dialog, qtbot):
+    assert dialog.tabs.count() == 3
+    assert [dialog.tabs.tabText(i) for i in range(3)] == ["Hotkeys", "Appearance", "Behavior"]
+    # Appearance controls live (and only appear) on their tab.
+    assert dialog.theme_combo.isVisible() is False
+    dialog.tabs.setCurrentIndex(1)
+    from PySide6.QtWidgets import QApplication
+
+    QApplication.instance().processEvents()
+    assert dialog.theme_combo.isVisible() is True
+
+
+def test_tab_switch_preserves_hotkey_edits(dialog, qtbot):
+    dialog._edits["panic"].set_value("F6")  # duplicate of toggle
+    dialog._validate()
+    assert not dialog._ok_button.isEnabled()
+    dialog.tabs.setCurrentIndex(2)
+    dialog.tabs.setCurrentIndex(0)
+    assert dialog._edits["panic"].value() == "F6"
+    assert not dialog._ok_button.isEnabled()
+
+
 def test_dialog_loads_current_values(dialog):
     assert dialog.bindings() == HotkeyBindings()
     assert dialog.theme() == "dark"
