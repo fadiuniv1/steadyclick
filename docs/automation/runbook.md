@@ -145,3 +145,15 @@ Weekly, Sundays 02:00 local time (one enhancement per week is enough
 signal without noise). Expires after one year so it is reviewed, not
 forgotten. The user can pause/resume/delete it from OpenCode at any
 time.
+
+### Overnight windows and the cutoff protocol
+
+For time-boxed overnight windows (frequent cadence + hard expiry), the
+last start cutoff (08:30 local in the 2026-12-12 window) must not idle:
+the first run at or after the cutoff performs the finish protocol —
+final learnings summary, final zip from HEAD, GitHub release
+(draft → upload → publish) if HEAD carries an unreleased version bump,
+delete the overnight automation, recreate this weekly schedule — then
+ends. Runs must never start new tasks past the cutoff, and the expiry
+is the backstop, not the plan. (Added 2026-12-12 run 9 after observing
+dead skip-runs between cutoff and expiry.)

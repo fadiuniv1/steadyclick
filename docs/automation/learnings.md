@@ -255,3 +255,15 @@ generalises.
   trap as the named-box placeholder in cycle 3).
 - Automation improvement: none recorded this run. Next task:
   Task 5, Builder search/filter + multi-select batch ops + copy/paste.
+
+## 2026-12-12 overnight run 9: past cutoff — wrap-up instead of idling
+
+- First run at/after the 08:30 cutoff (08:55). No new task started
+  (Task 9 remains next). Tree clean, suite green at preflight.
+- Automation self-improvement applied this run: the runbook now has a
+  cutoff protocol — the first post-cutoff run performs the finish
+  protocol (final zip + release if HEAD has an unreleased version
+  bump, delete the overnight automation, recreate the weekly Sunday
+  schedule) instead of logging dead skip-runs until expiry. This run
+  executes that wrap-up for v1.15.0 (Tasks 1–8 shipped overnight;
+  Tasks 9–12 remain queued for weekly runs).
