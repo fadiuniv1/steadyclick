@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.10.0
+
+- **Click feedback pulse:** an optional ring drawn where clicks land
+  (Settings → Appearance; honors Reduce motion).
+- **Trial runs:** "Test: 5 clicks" and "Test: 10 s" in Advanced run a
+  bounded trial and restore your previous limit fields afterwards,
+  with a sandbox pad counting clicks from the current run.
+- Overnight plan Task 2 of 12.
+
 ## 1.9.0
 
 - **Hold-to-repeat click mode:** hold the toggle hotkey (default F6) to

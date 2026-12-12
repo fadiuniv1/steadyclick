@@ -89,6 +89,14 @@ def test_atomic_save_preserves_valid_file_on_failure(tmp_path, monkeypatch):
     assert p.read_text(encoding="utf-8") == before
 
 
+def test_click_feedback_defaults():
+    c = AppConfig()
+    assert c.click_feedback is True
+    assert c.reduce_motion is False
+    assert AppConfig.from_dict({"click_feedback": False}).click_feedback is False
+    assert AppConfig.from_dict({"reduce_motion": True}).reduce_motion is True
+
+
 def test_text_scale_and_appearance_defaults_and_clamps():
     c = AppConfig()
     assert c.text_scale_percent == 100

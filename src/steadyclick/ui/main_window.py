@@ -62,6 +62,7 @@ from steadyclick.core.state import (
     MouseButton,
 )
 from steadyclick.platform.windows import foreground_window, is_foreground
+from steadyclick.ui.click_feedback import ClickPulse
 from steadyclick.ui.collapsible import CollapsibleSection
 from steadyclick.ui.macro_builder import MacroBuilderDialog, step_icon
 from steadyclick.ui.region_picker import RegionPickerDialog
@@ -94,6 +95,9 @@ class MainWindow(QMainWindow):
         self._find_palette: list = []
         self._find_palette_dirty = False
         self._builder_dialog = None
+        self._trial_restore = None
+        self._trial_was_running = False
+        self._last_seen_clicks = 0
         self._base_config = config.sanitized()
         self.close_to_tray_enabled = self._base_config.close_to_tray
         self._quitting = False
@@ -116,6 +120,10 @@ class MainWindow(QMainWindow):
 
     # -- construction -------------------------------------------------------------
     def _build_ui(self) -> None:
+        self.click_pulse = ClickPulse(self)
+        self.click_pulse.configure(
+            self._base_config.click_feedback, self._base_config.reduce_motion
+        )
         root_widget = QWidget(self, objectName="central")
         root = QVBoxLayout(root_widget)
         root.setContentsMargins(0, 0, 0, 0)
@@ -413,6 +421,32 @@ class MainWindow(QMainWindow):
         jitter_row.addWidget(self.jitter_spin)
         jitter_row.addStretch(1)
         section.add_layout(jitter_row)
+
+        trial_row = QHBoxLayout()
+        trial_row.addWidget(QLabel("Trial run:", self))
+        self.trial_5_button = QPushButton("Test: 5 clicks", self, objectName="trial5Button")
+        self.trial_5_button.setMinimumHeight(32)
+        self.trial_5_button.setToolTip("Click 5 times, then restore your previous limits")
+        self.trial_5_button.clicked.connect(lambda: self._start_trial("clicks"))
+        self.trial_10_button = QPushButton("Test: 10 s", self, objectName="trial10Button")
+        self.trial_10_button.setMinimumHeight(32)
+        self.trial_10_button.setToolTip("Click for 10 seconds, then restore your previous limits")
+        self.trial_10_button.clicked.connect(lambda: self._start_trial("seconds"))
+        trial_row.addWidget(self.trial_5_button)
+        trial_row.addWidget(self.trial_10_button)
+        trial_row.addStretch(1)
+        section.add_layout(trial_row)
+
+        pad = QFrame(self, objectName="statCard")
+        pad_layout = QVBoxLayout(pad)
+        pad_hint = QLabel(
+            "Click sandbox — aim the mouse here while a trial runs.", self, objectName="sectionHint"
+        )
+        pad_hint.setWordWrap(True)
+        self.click_pad_count = QLabel("Clicks this run: 0", self, objectName="clickPadCount")
+        pad_layout.addWidget(pad_hint)
+        pad_layout.addWidget(self.click_pad_count)
+        section.add_widget(pad)
 
         hotkey_row = QWidget(self)
         hotkey_layout = QHBoxLayout(hotkey_row)
@@ -822,6 +856,8 @@ class MainWindow(QMainWindow):
         finally:
             self._syncing = False
         self._update_hotkey_summary(config.hotkeys)
+        if hasattr(self, "click_pulse"):
+            self.click_pulse.configure(config.click_feedback, config.reduce_motion)
 
     def config_from_widgets(self) -> AppConfig:
         button = MouseButton.LEFT
@@ -959,6 +995,57 @@ class MainWindow(QMainWindow):
             self._clicker.apply_config(self._clicker_config())
 
     # -- actions ------------------------------------------------------------------------
+    def _start_trial(self, kind: str) -> None:
+        if self._clicker.snapshot().is_running or self._trial_restore is not None:
+            return
+        self._trial_restore = (
+            self.clicks_check.isChecked(),
+            self.clicks_spin.value(),
+            self.duration_check.isChecked(),
+            self.duration_spin.value(),
+        )
+        self._trial_was_running = False
+        if kind == "clicks":
+            self.clicks_check.setChecked(True)
+            self.clicks_spin.setValue(5)
+            self.duration_check.setChecked(False)
+        else:
+            self.duration_check.setChecked(True)
+            self.duration_spin.setValue(10)
+            self.clicks_check.setChecked(False)
+        if not self._clicker.start(self._clicker_config()):
+            self._restore_trial_fields()
+        else:
+            # Mark immediately: a short trial can finish between GUI polls.
+            self._trial_was_running = True
+
+    def _restore_trial_fields(self) -> None:
+        if self._trial_restore is None:
+            return
+        clicks_on, clicks_val, duration_on, duration_val = self._trial_restore
+        self._trial_restore = None
+        self._trial_was_running = False
+        self.clicks_spin.setValue(clicks_val)
+        self.clicks_check.setChecked(clicks_on)
+        self.duration_spin.setValue(duration_val)
+        self.duration_check.setChecked(duration_on)
+
+    def _on_trial_snapshot(self, snap: ClickerSnapshot) -> None:
+        if snap.is_running:
+            if self._trial_restore is not None:
+                self._trial_was_running = True
+            if snap.clicks_this_run > self._last_seen_clicks:
+                try:
+                    x, y = self._clicker._mouse.position()  # noqa: SLF001 - own adapter
+                except Exception:
+                    x, y = 0, 0
+                self.click_pulse.show_pulse(x, y)
+        elif self._trial_restore is not None and self._trial_was_running:
+            self._restore_trial_fields()
+        self._last_seen_clicks = snap.clicks_this_run
+        if hasattr(self, "click_pad_count"):
+            self.click_pad_count.setText(f"Clicks this run: {snap.clicks_this_run}")
+
     def _on_start_stop(self) -> None:
         snap = self._clicker.snapshot()
         if snap.is_running:
@@ -988,6 +1075,7 @@ class MainWindow(QMainWindow):
 
     # -- snapshot rendering ---------------------------------------------------------------
     def update_snapshot(self, snap: ClickerSnapshot, *, sync_interval: bool = True) -> None:
+        self._on_trial_snapshot(snap)
         state_text = {
             ClickerState.STOPPED: "Stopped",
             ClickerState.RUNNING: "Running",

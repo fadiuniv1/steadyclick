@@ -39,15 +39,15 @@
 
 - [x] Tests first: fake hold listener — press starts, release stops, panic during hold stops + releases button, release-without-press no-op, shutdown unregisters.
 - [x] Implement adapter + wiring; mode combo + config persistence (`mode=hold` already schema-valid).
-- [ ] Verify: targeted + full suite, ruff; commit `feat(clicks): add hold-to-repeat mode`; push.
+- [x] Verify: targeted + full suite, ruff; commit `feat(clicks): add hold-to-repeat mode`; push.
 
 ### Task 2: Click feedback ring + trial buttons + test pad
 
 **Files:** create `ui/click_feedback.py`; modify `ui/main_window.py`, `core/config.py` (`click_feedback`, `reduce_motion` bools)
 **Interfaces:** `ClickPulse` frameless translucent overlay (ring at global point, timer fade, no-op when disabled/reduced-motion); `Test: 5 clicks` and `Test: 10 s` buttons that snapshot limit fields, run a bounded trial, and restore fields on stop; sandbox pad in Advanced showing live run clicks.
 
-- [ ] Tests: pulse hidden when disabled/reduced; trial buttons bound counts and restore prior fields; pad reflects snapshot counts.
-- [ ] Implement; commit `feat(gui): add click feedback pulse and trial runs`; push.
+- [x] Tests: pulse hidden when disabled/reduced; trial buttons bound counts and restore prior fields; pad reflects snapshot counts.
+- [x] Implement; commit `feat(gui): add click feedback pulse and trial runs`; push.
 
 ### Task 3: Tabbed Settings + persisted window geometry
 

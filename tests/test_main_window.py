@@ -607,6 +607,52 @@ def test_macro_profile_empty_name_rejected(rig, qtbot):
     assert window.macro_status_label.text() != ""
 
 
+def test_trial_five_clicks_bounds_and_restores_limits(rig, qtbot):
+    mouse, clicker, window = rig
+    window.interval_spin.setValue(50)
+    window.duration_check.setChecked(True)
+    window.duration_spin.setValue(30)
+    window.clicks_check.setChecked(True)
+    window.clicks_spin.setValue(42)
+
+    window.trial_5_button.click()
+    assert wait_until(lambda: mouse.count >= 5)
+    assert wait_until(lambda: clicker.snapshot().state.value == "stopped")
+    import time
+
+    time.sleep(0.15)
+    assert mouse.count == 5
+    # Prior limit fields restored after the trial (on the GUI poll timer).
+    qtbot.waitUntil(lambda: window.clicks_spin.value() == 42, timeout=3000)
+    assert window.duration_spin.value() == 30
+    assert window.clicks_check.isChecked() is True
+
+
+def test_click_pad_reflects_run_count(rig, qtbot):
+    mouse, clicker, window = rig
+    window.interval_spin.setValue(50)
+    window.start_stop_button.click()
+    assert wait_until(lambda: mouse.count >= 2)
+    window.panic_button.click()
+    assert wait_until(lambda: clicker.snapshot().state.value == "stopped")
+    qtbot.waitUntil(
+        lambda: int(window.click_pad_count.text().rsplit(":", 1)[-1].strip().split()[0]) >= 2,
+        timeout=3000,
+    )
+
+
+def test_pulse_suppressed_when_feedback_disabled(rig, qtbot):
+    from steadyclick.core.config import AppConfig
+
+    mouse, clicker, window = rig
+    window.set_config(AppConfig(click_feedback=False, interval_ms=50))
+    window.start_stop_button.click()
+    assert wait_until(lambda: mouse.count >= 3)
+    window.panic_button.click()
+    QApplication.instance().processEvents()
+    assert window.click_pulse.isVisible() is False
+
+
 def test_macro_library_grid_shows_saved_cards(rig, qtbot):
     _, _, window = rig
     from steadyclick.core.macro import ClickStep, Macro

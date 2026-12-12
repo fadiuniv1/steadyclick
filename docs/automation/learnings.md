@@ -123,6 +123,20 @@ generalises.
   guardrail changes.
 - Next task: Task 2, click feedback pulse + trial runs + test pad.
 
+## 2026-12-12 overnight run 2: click feedback + trials (1.10.0)
+
+- Shipped `ClickPulse` overlay (disabled/reduced-motion safe), trial
+  buttons that snapshot and restore limit fields, and the Advanced
+  sandbox counter. Settings gained the two toggles.
+- Bug found by test: a 5-click trial at 50 ms can finish entirely
+  between 250 ms GUI polls, so restore-on-stop-edge never fired.
+  Fixed by marking the trial running synchronously on successful
+  start; regression-tested with `qtbot.waitUntil` pumping the loop.
+- Automation improvement recorded here: poll-based edge detection
+  must not assume an intermediate running snapshot is ever observed —
+  set state flags synchronously at the action site. Next task:
+  Task 3, tabbed Settings + persisted window geometry.
+
 ## 2026-12-11 — Manual runbook cycle 7: image picker (1.8.0)
 
 - User asked to build the roadmapped image picker now. Shipped

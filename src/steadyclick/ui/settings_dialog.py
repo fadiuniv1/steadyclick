@@ -38,6 +38,8 @@ class SettingsDialog(QDialog):
         text_scale_percent: int = 100,
         density: str = "comfortable",
         font_family: str = "atkinson",
+        click_feedback: bool = True,
+        reduce_motion: bool = False,
     ) -> None:
         super().__init__(parent)
         self.setWindowTitle("SteadyClick settings")
@@ -123,6 +125,21 @@ class SettingsDialog(QDialog):
         self.close_to_tray_check.setChecked(close_to_tray)
         root.addWidget(self.close_to_tray_check)
 
+        self.click_feedback_check = QCheckBox(
+            "Show a pulse ring where clicks land",
+            objectName="clickFeedbackCheck",
+            parent=self,
+        )
+        self.click_feedback_check.setChecked(click_feedback)
+        root.addWidget(self.click_feedback_check)
+        self.reduce_motion_check = QCheckBox(
+            "Reduce motion (disable pulse/animation)",
+            objectName="reduceMotionCheck",
+            parent=self,
+        )
+        self.reduce_motion_check.setChecked(reduce_motion)
+        root.addWidget(self.reduce_motion_check)
+
         reset_button = QPushButton("Reset hotkeys and settings to defaults", self)
         reset_button.clicked.connect(self._reset_defaults)
         root.addWidget(reset_button)
@@ -156,6 +173,12 @@ class SettingsDialog(QDialog):
     def font_family(self) -> str:
         return str(self.font_combo.currentData())
 
+    def click_feedback(self) -> bool:
+        return self.click_feedback_check.isChecked()
+
+    def reduce_motion(self) -> bool:
+        return self.reduce_motion_check.isChecked()
+
     # -- internals ----------------------------------------------------------------------
     def _reset_defaults(self) -> None:
         defaults = HotkeyBindings()
@@ -165,6 +188,8 @@ class SettingsDialog(QDialog):
         self.text_scale_combo.setCurrentIndex(self.text_scale_combo.findData(100))
         self.density_combo.setCurrentIndex(0)
         self.font_combo.setCurrentIndex(0)
+        self.click_feedback_check.setChecked(True)
+        self.reduce_motion_check.setChecked(False)
         self.close_to_tray_check.setChecked(False)
         self._validate()
 

@@ -57,6 +57,8 @@ class AppConfig:
     mode: str = "toggle"
     pattern: str = "steady"
     pattern_end_ms: int | None = None
+    click_feedback: bool = True
+    reduce_motion: bool = False
     hotkeys: HotkeyBindings = field(default_factory=HotkeyBindings)
 
     def sanitized(self) -> AppConfig:
@@ -97,6 +99,8 @@ class AppConfig:
             ),
             stop_when_unfocused=bool(self.stop_when_unfocused),
             close_to_tray=bool(self.close_to_tray),
+            click_feedback=bool(self.click_feedback),
+            reduce_motion=bool(self.reduce_motion),
         )
         # Duplicate hotkeys must never reach the hotkey manager.
         try:
@@ -122,6 +126,8 @@ class AppConfig:
             "mode": c.mode,
             "pattern": c.pattern,
             "pattern_end_ms": c.pattern_end_ms if c.pattern_end_ms is not None else 0,
+            "click_feedback": c.click_feedback,
+            "reduce_motion": c.reduce_motion,
             "hotkeys": {
                 "toggle": c.hotkeys.toggle,
                 "panic": c.hotkeys.panic,
@@ -163,6 +169,8 @@ class AppConfig:
             text_scale_percent=_clamp_text_scale(data.get("text_scale_percent", 100)),
             density=str(data.get("density", base.density)),
             font_family=str(data.get("font_family", base.font_family)),
+            click_feedback=bool(data.get("click_feedback", base.click_feedback)),
+            reduce_motion=bool(data.get("reduce_motion", base.reduce_motion)),
             mode=str(data.get("mode", base.mode)),
             pattern=str(data.get("pattern", base.pattern)),
             pattern_end_ms=(

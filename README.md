@@ -113,6 +113,10 @@ emergency-stop button in the window and tray always works.
   target app with the hotkey; clicking stops when that window is no longer
   in front. Best started with `F6` while the target app is focused.
 - **Jitter:** randomly vary each interval by up to ±N ms (default 0).
+- **Feedback & trials:** an optional pulse ring shows where clicks land
+  (disable or reduce motion in Settings → Appearance). In Advanced,
+  **Test: 5 clicks** / **Test: 10 s** run a bounded trial and restore
+  your previous limits afterwards; the click sandbox counts the run.
 - **Tray:** optionally keep running in the tray when the window closes.
 
 ### Layout: Basic vs Advanced

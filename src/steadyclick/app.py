@@ -262,6 +262,8 @@ class SteadyClickApp(QObject):
                 text_scale_percent=self.config.text_scale_percent,
                 density=self.config.density,
                 font_family=self.config.font_family,
+                click_feedback=self.config.click_feedback,
+                reduce_motion=self.config.reduce_motion,
             )
             save_config(cfg, self.config_path)
             self.config = cfg.sanitized()
@@ -285,6 +287,8 @@ class SteadyClickApp(QObject):
             text_scale_percent=self.config.text_scale_percent,
             density=self.config.density,
             font_family=self.config.font_family,
+            click_feedback=self.config.click_feedback,
+            reduce_motion=self.config.reduce_motion,
         )
         if dialog.exec() != dialog.DialogCode.Accepted:
             return
@@ -302,6 +306,8 @@ class SteadyClickApp(QObject):
             text_scale_percent=dialog.text_scale_percent(),
             density=dialog.density(),
             font_family=dialog.font_family(),
+            click_feedback=dialog.click_feedback(),
+            reduce_motion=dialog.reduce_motion(),
         )
         if errors:
             self.window.show_error(
@@ -311,6 +317,7 @@ class SteadyClickApp(QObject):
         else:
             self.window.clear_error()
         self.window.close_to_tray_enabled = self.config.close_to_tray
+        self.window.click_pulse.configure(self.config.click_feedback, self.config.reduce_motion)
         apply_theme(
             self._app,
             self.config.theme,
