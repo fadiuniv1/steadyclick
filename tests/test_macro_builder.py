@@ -209,6 +209,69 @@ def test_builder_undo_redo_structural_and_edit(qtbot, tmp_path):
     assert dialog.result_steps()[0] == DelayStep(100)
 
 
+def test_builder_add_section_via_prompt(qtbot, tmp_path, monkeypatch):
+    from steadyclick.core.macro import SectionStep
+    from steadyclick.ui.macro_builder import MacroBuilderDialog
+
+    runner = MacroRunner(FakeMouse(), FakeKeyboard(), screen=FakeScreen(ScreenFrame(0, 0, ())))
+    dialog = MacroBuilderDialog(
+        steps=[], runner=runner, store=MacroStore(tmp_path / "m.json"), pick_region=lambda: None
+    )
+    qtbot.addWidget(dialog)
+    dialog.show()
+    monkeypatch.setattr(
+        "steadyclick.ui.macro_builder.QInputDialog.getText",
+        staticmethod(lambda *a, **k: ("Login", True)),
+    )
+    dialog.add_section_button.click()
+    assert dialog.result_steps() == [SectionStep("Login")]
+
+    monkeypatch.setattr(
+        "steadyclick.ui.macro_builder.QInputDialog.getText",
+        staticmethod(lambda *a, **k: ("", False)),
+    )
+    dialog.add_section_button.click()
+    assert dialog.result_steps() == [SectionStep("Login")]  # cancel adds nothing
+
+
+def test_builder_section_collapse_and_outline(qtbot, tmp_path):
+    from steadyclick.core.macro import ClickStep, DelayStep, SectionStep
+    from steadyclick.ui.macro_builder import MacroBuilderDialog
+
+    runner = MacroRunner(FakeMouse(), FakeKeyboard(), screen=FakeScreen(ScreenFrame(0, 0, ())))
+    steps = [
+        SectionStep("Alpha"),
+        ClickStep(),
+        ClickStep(),
+        SectionStep("Beta"),
+        DelayStep(100),
+    ]
+    dialog = MacroBuilderDialog(
+        steps=steps, runner=runner, store=MacroStore(tmp_path / "m.json"), pick_region=lambda: None
+    )
+    qtbot.addWidget(dialog)
+    dialog.show()
+
+    # Outline lists both sections; jumping selects the section row.
+    outline_texts = [
+        dialog.section_outline_combo.itemText(i)
+        for i in range(dialog.section_outline_combo.count())
+    ]
+    assert "Alpha" in outline_texts and "Beta" in outline_texts
+    beta_index = outline_texts.index("Beta")
+    dialog.section_outline_combo.setCurrentIndex(beta_index)
+    assert dialog.step_list.currentRow() == 3
+
+    # Collapse Alpha: its two followers hide, Beta section stays visible.
+    dialog.step_list.setCurrentRow(0)
+    dialog.section_toggle_button.click()
+    assert dialog.step_list.item(1).isHidden() is True
+    assert dialog.step_list.item(2).isHidden() is True
+    assert dialog.step_list.item(3).isHidden() is False
+    dialog.section_toggle_button.click()
+    assert dialog.step_list.item(1).isHidden() is False
+
+
 def test_find_gallery_default_step_is_valid(builder):
     dialog, *_ = builder
     dialog.add_find_button.click()

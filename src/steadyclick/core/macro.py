@@ -221,7 +221,25 @@ class ImageMatchStep:
         return (match.x + match.width // 2, match.y + match.height // 2)
 
 
-MacroStep = ClickStep | KeyStep | DelayStep | MoveStep | FindColorStep | ImageMatchStep
+@dataclass(frozen=True, slots=True)
+class SectionStep:
+    """A named chapter header in a macro. Never executes."""
+
+    name: str = "Section"
+
+    def __post_init__(self) -> None:
+        cleaned = str(self.name).strip()
+        if not cleaned:
+            raise ValueError("Section name must not be empty.")
+        object.__setattr__(self, "name", cleaned)
+
+    def describe(self) -> str:
+        return f"Section: {self.name}"
+
+
+MacroStep = (
+    ClickStep | KeyStep | DelayStep | MoveStep | FindColorStep | ImageMatchStep | SectionStep
+)
 
 
 def step_to_dict(step) -> dict:
@@ -247,6 +265,8 @@ def step_to_dict(step) -> dict:
             "tolerance": step.tolerance,
             "on_not_found": step.on_not_found,
         }
+    if isinstance(step, SectionStep):
+        return {"type": "section", "name": step.name}
     if isinstance(step, ImageMatchStep):
         x, y, w, h = step.region
         return {
@@ -301,6 +321,8 @@ def step_from_dict(data) -> MacroStep:
             tolerance=data.get("tolerance", 0),
             on_not_found=str(data.get("on_not_found") or "skip"),
         )
+    if kind == "section":
+        return SectionStep(str(data.get("name") or "Section"))
     if kind == "image":
         region_data = data.get("region")
         if not isinstance(region_data, dict):
@@ -482,7 +504,7 @@ class MacroRunner:
                 self._on_snapshot(self.snapshot())
 
     def start(self, macro: Macro, dry_run: bool = False) -> bool:
-        if not macro.steps:
+        if not any(not isinstance(s, SectionStep) for s in macro.steps):
             return False
         with self._lock:
             if self._shutdown or self._state is MacroState.RUNNING:
@@ -646,6 +668,8 @@ class MacroRunner:
                         reason = StopReason.LIMIT_DURATION
                         halted = True
                         break
+                    if isinstance(step, SectionStep):
+                        continue  # chapter header: not executed, not counted
                     if not self._execute(step, stop_event):
                         halted = True
                         break

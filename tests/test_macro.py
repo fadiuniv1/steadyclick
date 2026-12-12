@@ -450,6 +450,44 @@ def test_runner_image_missing_template_fails_safely():
         runner.shutdown()
 
 
+def test_section_step_round_trip_and_runner_skips():
+    from steadyclick.core.macro import SectionStep, step_from_dict, step_to_dict
+
+    step = SectionStep("Login")
+    assert step_from_dict(step_to_dict(step)) == step
+    assert step_from_dict({"type": "section"}) == SectionStep("Section")
+    with pytest.raises(ValueError):
+        SectionStep("   ")
+
+
+def test_runner_skips_sections(rig):
+    from steadyclick.core.macro import SectionStep
+
+    runner, mouse, _ = rig
+    macro = Macro(
+        "chaptered",
+        steps=(
+            SectionStep("Start"),
+            ClickStep(),
+            SectionStep("Middle"),
+            ClickStep(MouseButton.RIGHT),
+            SectionStep("End"),
+        ),
+    )
+    assert runner.start(macro)
+    assert wait_until(lambda: runner.snapshot().state is MacroState.STOPPED)
+    assert runner.snapshot().steps_done == 2  # sections not counted as executed
+    assert mouse.clicks == [MouseButton.LEFT, MouseButton.RIGHT]
+
+
+def test_sections_only_macro_refuses_to_start(rig):
+    from steadyclick.core.macro import SectionStep
+
+    runner, mouse, _ = rig
+    assert runner.start(Macro("empty", steps=(SectionStep("Only"),))) is False
+    assert mouse.count == 0
+
+
 def test_macro_from_dict_rejects_garbage():
     from steadyclick.core.macro import step_from_dict
 

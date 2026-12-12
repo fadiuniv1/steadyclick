@@ -63,15 +63,15 @@
 **Interfaces:** `SectionStep(name)` non-executing, serialize `{"type":"section"}`; builder: sections render as headers, collapse hides followers until next section (session state), outline combo lists sections and selects on jump; sections-only macro still refuses to run.
 
 - [x] Tests: round-trip, runner skips sections everywhere, collapse state in builder, outline jump selects the section row, undo covers section add/remove.
-- [ ] Implement; commit `feat(macro): add section chapters for long macros`; push.
+- [x] Implement; commit `feat(macro): add section chapters for long macros`; push.
 
 ### Task 5: Builder search/filter + multi-select batch ops + copy/paste
 
 **Files:** `ui/macro_builder.py`, tests `tests/test_macro_builder.py`
 **Interfaces:** search field filters rows by describe text/type (clearing restores all); extended multi-select with batch Duplicate/Delete/Move-to-top; internal clipboard (copy selected steps, paste after selection in same or another builder instance via a shared clipboard object passed from the main window); undo covers batch ops as single steps.
 
-- [ ] Tests: filter/restore, batch ops affect exactly the selection, clipboard round-trip across dialogs, undo of a batch delete.
-- [ ] Implement; commit `feat(builder): add step search, batch ops, and copy/paste`; push.
+- [x] Tests: filter/restore, batch ops affect exactly the selection, clipboard round-trip across dialogs, undo of a batch delete.
+- [x] Implement; commit `feat(builder): add step search, batch ops, and copy/paste`; push.
 
 ### Task 6: Library folders + favorites + recents
 

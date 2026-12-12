@@ -184,3 +184,16 @@ generalises.
 - Automation improvement: none needed this run — preflight and
   one-task cadence worked as-is. Next task: Task 4, SectionStep
   chapters for long macros.
+
+## 2026-12-12 overnight run 4: section chapters (1.12.0)
+
+- Shipped `SectionStep`: non-executing chapter headers (skipped by the
+  runner, not counted in executed steps, sections-only macros refuse
+  to start), Builder gallery prompt, bold section rows, collapse/
+  expand per section (session state keyed by step identity), and an
+  outline dropdown that jumps to sections.
+- Combo lesson: programmatic `setCurrentIndex` does not emit
+  `activated` — wire jump handlers to `currentIndexChanged` (the same
+  trap as the named-box placeholder in cycle 3).
+- Automation improvement: none recorded this run. Next task:
+  Task 5, Builder search/filter + multi-select batch ops + copy/paste.

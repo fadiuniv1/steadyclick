@@ -174,6 +174,10 @@ Step types:
 - **Delay** — waits the chosen milliseconds (interruptible).
 - **Key** — presses a key or combination (e.g. `Ctrl+Shift+Q`).
 - **Move** — moves the mouse without clicking.
+- **Section** — a named chapter header (adds via a name prompt). It
+  never executes; collapse/expand it in the Builder to hide its steps,
+  and jump between chapters with the outline dropdown — handy for
+  long macros.
 
 - **Repeat** — runs the whole sequence 1–1000 times (hard cap).
 - **Run macro / Dry run / Stop macro** — explicit start only. Dry run

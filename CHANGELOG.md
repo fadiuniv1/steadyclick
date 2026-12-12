@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.12.0
+
+- **Macro sections:** add 📁 Section headers to organize long macros
+  into chapters. Sections never execute (and don't count as steps),
+  can be collapsed/expanded in the Builder, and are jumpable via the
+  outline dropdown. Adding/removing sections is undoable like any
+  other edit.
+- Overnight plan Task 4 of 12.
+
 ## 1.11.0
 
 - **Tabbed Settings:** Hotkeys / Appearance / Behavior tabs keep the

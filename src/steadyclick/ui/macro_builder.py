@@ -50,6 +50,7 @@ from steadyclick.core.macro import (
     KeyStep,
     MacroRunner,
     MoveStep,
+    SectionStep,
     step_from_dict,
     step_to_dict,
 )
@@ -67,6 +68,8 @@ BUTTONS = (
 
 
 def step_icon(step) -> str:
+    if isinstance(step, SectionStep):
+        return "📁"
     if isinstance(step, ImageMatchStep):
         return "🖼"
     if isinstance(step, FindColorStep):
@@ -265,6 +268,7 @@ class MacroBuilderDialog(QDialog):
         self._undo_stack: list[list] = []
         self._redo_stack: list[list] = []
         self._inspector_checkpoint_pending = False
+        self._collapsed_sections: set[int] = set()  # id() of SectionStep objects
 
         self._find_palette: list = []
         self._find_palette_dirty = False
@@ -354,6 +358,18 @@ class MacroBuilderDialog(QDialog):
         QShortcut(QKeySequence.StandardKey.Undo, self).activated.connect(self._undo)
         QShortcut(QKeySequence.StandardKey.Redo, self).activated.connect(self._redo)
 
+        outline_row = QHBoxLayout()
+        self.section_outline_combo = QComboBox(self, objectName="builderSectionOutline")
+        self.section_outline_combo.setMinimumHeight(32)
+        self.section_outline_combo.currentIndexChanged.connect(self._jump_to_section)
+        self.section_toggle_button = self._small_button(
+            "Collapse/expand section", "builderSectionToggle"
+        )
+        self.section_toggle_button.clicked.connect(self._toggle_current_section)
+        outline_row.addWidget(self.section_outline_combo, 1)
+        outline_row.addWidget(self.section_toggle_button)
+        layout.addLayout(outline_row)
+
         gallery_title = QLabel("Add step", self, objectName="sectionLabel")
         layout.addWidget(gallery_title)
         gallery = []
@@ -373,9 +389,12 @@ class MacroBuilderDialog(QDialog):
         self.add_key_button.clicked.connect(lambda: self._gallery_add(KeyStep()))
         self.add_move_button = self._small_button("➡ Move", "builderAddMove")
         self.add_move_button.clicked.connect(lambda: self._gallery_add(MoveStep()))
+        self.add_section_button = self._small_button("📁 Section", "builderAddSection")
+        self.add_section_button.clicked.connect(self._add_section_step)
         gallery = [
             (self.add_click_button, self.add_fixed_button, self.add_find_button),
             (self.add_delay_button, self.add_key_button, self.add_move_button),
+            (self.add_section_button,),
         ]
         for row in gallery:
             grow = QHBoxLayout()
@@ -657,10 +676,69 @@ class MacroBuilderDialog(QDialog):
         for step in self._steps:
             item = QListWidgetItem(f"{step_icon(step)}  {step.describe()}")
             item.setData(Qt.ItemDataRole.UserRole, step)
+            if isinstance(step, SectionStep):
+                font = item.font()
+                font.setBold(True)
+                item.setFont(font)
             self.step_list.addItem(item)
+        self._refresh_outline()
+        self._apply_section_visibility()
         if select_row is not None and 0 <= select_row < len(self._steps):
             self.step_list.setCurrentRow(select_row)
         self._on_selection_changed()
+
+    def _refresh_outline(self) -> None:
+        if not hasattr(self, "section_outline_combo"):
+            return
+        self.section_outline_combo.blockSignals(True)
+        try:
+            self.section_outline_combo.clear()
+            self.section_outline_combo.addItem("Jump to section…", -1)
+            for row, step in enumerate(self._steps):
+                if isinstance(step, SectionStep):
+                    self.section_outline_combo.addItem(step.name, row)
+        finally:
+            self.section_outline_combo.blockSignals(False)
+
+    def _jump_to_section(self, index: int) -> None:
+        row = self.section_outline_combo.itemData(index)
+        if isinstance(row, int) and row >= 0:
+            # Expand ancestors: unhide by expanding the target section's parent chain is implicit —
+            # section rows themselves are never hidden, so just select it.
+            self.step_list.setCurrentRow(row)
+
+    def _apply_section_visibility(self) -> None:
+        hidden = False
+        for row, step in enumerate(self._steps):
+            item = self.step_list.item(row)
+            if item is None:
+                continue
+            if isinstance(step, SectionStep):
+                hidden = id(step) in self._collapsed_sections
+                item.setHidden(False)
+            else:
+                item.setHidden(hidden)
+        if hasattr(self, "section_toggle_button"):
+            selected = self._selected_index()
+            is_section = selected >= 0 and isinstance(self._steps[selected], SectionStep)
+            self.section_toggle_button.setEnabled(is_section)
+
+    def _toggle_current_section(self) -> None:
+        index = self._selected_index()
+        if index < 0 or not isinstance(self._steps[index], SectionStep):
+            return
+        key = id(self._steps[index])
+        if key in self._collapsed_sections:
+            self._collapsed_sections.discard(key)
+        else:
+            self._collapsed_sections.add(key)
+        self._apply_section_visibility()
+
+    def _add_section_step(self) -> None:
+        name, ok = QInputDialog.getText(self, "New section", "Section name:")
+        if not ok or not name.strip():
+            return
+        self._gallery_add(SectionStep(name.strip()))
 
     def _sync_from_list(self) -> None:
         steps = []
@@ -784,6 +862,7 @@ class MacroBuilderDialog(QDialog):
         self.move_down_button.setEnabled(0 <= index < len(self._steps) - 1)
         if has:
             self._load_current_inspector()
+        self._apply_section_visibility()
 
     def _load_current_inspector(self) -> None:
         index = self._selected_index()
