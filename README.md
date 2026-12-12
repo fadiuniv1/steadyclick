@@ -202,10 +202,10 @@ profile fills the editor — nothing runs until you press **Run macro**.
 Corrupt profile entries are skipped with a message.
 
 Planned next (see the plans in `docs/superpowers/plans/` and the roadmap
-in `docs/automation/runbook.md`): recording steps from live input (with
-its own privacy safeguards), multi-scale template matching, key
-chords/hold steps, and macro organization (sections, folders,
-favorites).
+in `docs/automation/runbook.md`): recording steps from live input
+(design drafted in `docs/superpowers/plans/2026-12-12-macro-recording-design.md`
+— mouse/special-keys only, typed text never recorded), multi-scale
+template matching refinements, and key chords/hold steps.
 
 ## Command line
 

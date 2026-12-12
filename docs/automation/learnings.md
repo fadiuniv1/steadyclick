@@ -231,6 +231,18 @@ generalises.
 - Automation improvement: none needed. Next task: Task 8, recording
   design doc only (no shipped recording code).
 
+## 2026-12-12 overnight run 8: recording design doc (docs only)
+
+- Task 8 is design-only by plan and completed as such: wrote
+  `docs/superpowers/plans/2026-12-12-macro-recording-design.md`
+  recommending Phase A mouse + special-keys capture via pynput
+  listeners (typed text never recorded), in-memory-only raw buffers,
+  visible recording pill, per-app exclusions, event/duration caps,
+  and conversion-to-steps review before any save. No recording code
+  shipped; implementation needs a follow-up approved plan.
+- Docs-only cycle: no version bump (nothing user-facing changed in
+  behavior). Next task: Task 9, key chords + hold steps.
+
 ## 2026-12-12 overnight run 4: section chapters (1.12.0)
 
 - Shipped `SectionStep`: non-executing chapter headers (skipped by the

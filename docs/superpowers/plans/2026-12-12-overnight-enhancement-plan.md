@@ -94,7 +94,7 @@
 **Files:** create `docs/superpowers/plans/YYYY-MM-DD-macro-recording-design.md` (design doc only)
 **Interfaces:** none shipped. Design must cover: explicit record mode + visible indicator, stop hotkey, what is captured (mouse clicks/moves quantized, key *names* only), automatic discard/clear, per-app exclusion list, DPI/coordinate handling, and why typed content is never stored. Prototype code, if any, stays in a clearly-labeled throwaway temp script outside the repo.
 
-- [ ] Write the design doc with approaches/tradeoffs and a recommendation; link it from the runbook queue; commit `docs: design macro recording with privacy safeguards`; push. **Do not ship recording in this overnight run.**
+- [x] Write the design doc with approaches/tradeoffs and a recommendation; link it from the runbook queue; commit `docs: design macro recording with privacy safeguards`; push. **Do not ship recording in this overnight run.**
 
 ### Task 9: Key chords + hold steps
 

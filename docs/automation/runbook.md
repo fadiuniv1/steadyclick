@@ -24,10 +24,11 @@ except the learnings log.
 
 1. **Macro recording with privacy safeguards** — explicit record mode,
    visible recording indicator, stop hotkey, timestamps converted to
-   delay steps. Needs its own plan doc first; never record silently,
-   never capture text content beyond key names the user presses while
-   recording is visibly on. When in doubt, pick item 2 instead and note
-   why in learnings.
+   delay steps. Design (mouse + special keys only; typed text never
+   recorded in phase A):
+   `docs/superpowers/plans/2026-12-12-macro-recording-design.md`.
+   Never record silently. When in doubt, pick the next item instead
+   and note why in learnings.
 2. **Key chords and hold steps** — press-and-hold/release steps in the
    runner and panel.
 3. **Macro organization** — sections, step search/multi-select,
