@@ -71,6 +71,7 @@ class AppConfig:
     window_y: int = 0
     window_width: int = 560
     window_height: int = 600
+    excluded_apps: tuple = ()
     click_feedback: bool = True
     reduce_motion: bool = False
     hotkeys: HotkeyBindings = field(default_factory=HotkeyBindings)
@@ -119,6 +120,9 @@ class AppConfig:
             window_y=_clamp_pos(self.window_y),
             window_width=_clamp_dim(self.window_width, 480, 10_000, 560),
             window_height=_clamp_dim(self.window_height, 420, 10_000, 600),
+            excluded_apps=tuple(
+                str(a).strip().lower() for a in (self.excluded_apps or ()) if str(a).strip()
+            )[:50],
         )
         # Duplicate hotkeys must never reach the hotkey manager.
         try:
@@ -150,6 +154,7 @@ class AppConfig:
             "window_y": c.window_y,
             "window_width": c.window_width,
             "window_height": c.window_height,
+            "excluded_apps": list(c.excluded_apps),
             "hotkeys": {
                 "toggle": c.hotkeys.toggle,
                 "panic": c.hotkeys.panic,
@@ -199,6 +204,9 @@ class AppConfig:
             window_height=_clamp_dim(
                 data.get("window_height", base.window_height), 420, 10_000, 600
             ),
+            excluded_apps=tuple(str(a) for a in data.get("excluded_apps", ()) if isinstance(a, str))
+            if isinstance(data.get("excluded_apps"), (list, tuple))
+            else (),
             mode=str(data.get("mode", base.mode)),
             pattern=str(data.get("pattern", base.pattern)),
             pattern_end_ms=(
@@ -209,6 +217,9 @@ class AppConfig:
 
 
 def _toml_value(value: object) -> str:
+    if isinstance(value, (list, tuple)):
+        inner = ", ".join(_toml_value(item) for item in value)
+        return f"[{inner}]"
     if value is None:
         return '""'  # sentinel handled on load; None limits are written as 0
     if isinstance(value, bool):

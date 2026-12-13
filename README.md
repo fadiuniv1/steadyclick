@@ -191,6 +191,11 @@ Wait → find + click, Repeat fixed ×10), cumulative **duration
 estimates** on each row, and keyboard shortcuts (Ctrl+Z/Y undo/redo,
 Ctrl+D duplicate, Delete — see the `?` button).
 
+- **Record** — in the Builder, **● Record** captures your mouse clicks,
+  drags, and special keys behind a visible recording pill; **Stop &
+  review** converts them to editable steps, Discard (or F12) throws
+  them away. Typed characters are never recorded, and excluded apps
+  pause capture while in front.
 - **Repeat** — runs the whole sequence 1–1000 times (hard cap).
 - **Run macro / Dry run / Stop macro** — explicit start only. Dry run
   rehearses everything (including color scans) without clicking,
@@ -208,10 +213,8 @@ profile fills the editor — nothing runs until you press **Run macro**.
 Corrupt profile entries are skipped with a message.
 
 Planned next (see the plans in `docs/superpowers/plans/` and the roadmap
-in `docs/automation/runbook.md`): the recording listener UI (the pure
-event→steps conversion core already shipped in 1.19.0 — mouse/special
-keys only, typed text never recorded), per-app recording exclusions,
-and template masking refinements.
+in `docs/automation/runbook.md`): template masking refinements and
+multi-monitor recording polish. (Recording Phase A shipped in 1.20.0.)
 
 ## Command line
 

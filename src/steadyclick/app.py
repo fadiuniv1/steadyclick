@@ -189,6 +189,7 @@ class SteadyClickApp(QObject):
         self.macro_runner.panic_stop()
         window = getattr(self, "window", None)
         if window is not None:
+            window.discard_recording()
             window._update_macro_status()
 
     def _hold_press(self) -> None:

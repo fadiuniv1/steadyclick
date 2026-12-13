@@ -776,3 +776,52 @@ def test_library_star_and_folder_buttons(rig, qtbot, monkeypatch):
     folder_btn = next(b for b in beta_card.findChildren(QPushButton) if b.text() == "Folder…")
     folder_btn.click()
     assert window.macro_store.metadata("beta").folder == "Trips"
+
+
+def test_recording_flow_inserts_steps_into_builder(rig, qtbot):
+    from steadyclick.core.macro import ClickStep
+    from steadyclick.core.recording import RecordingResult
+    from steadyclick.core.state import MouseButton
+
+    _mouse, _clicker, window = rig
+
+    class FakeRecorder:
+        def __init__(self):
+            self.recording = False
+            self.event_count = 3
+            self.excluded_apps = set()
+
+        @property
+        def is_recording(self):
+            return self.recording
+
+        def elapsed_s(self):
+            return 1.0
+
+        def start(self):
+            self.recording = True
+            return True
+
+        def stop(self):
+            self.recording = False
+            return RecordingResult(
+                steps=(ClickStep(MouseButton.LEFT, x=10, y=10),),
+                skipped_char_events=2,
+                dropped_events=1,
+            )
+
+        def discard(self):
+            self.recording = False
+
+    window._recorder = FakeRecorder()
+    dialog = _open_builder(window)
+    dialog.record_button.click()
+    QApplication.instance().processEvents()
+    assert window._recorder.recording is True
+    assert window._pill.isVisible() is True
+
+    dialog.record_button.click()
+    QApplication.instance().processEvents()
+    assert dialog.result_steps() == [ClickStep(MouseButton.LEFT, x=10, y=10)]
+    assert "2" in dialog.status_label.text()  # skipped typed chars reported
+    assert window._pill.isVisible() is False

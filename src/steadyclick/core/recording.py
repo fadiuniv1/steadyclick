@@ -8,6 +8,8 @@ supply logical coordinates; conversion itself touches no OS APIs.
 
 from __future__ import annotations
 
+import contextlib
+import time as _time
 from dataclasses import dataclass
 
 from steadyclick.core.macro import (
@@ -18,6 +20,7 @@ from steadyclick.core.macro import (
     MacroStep,
     MoveStep,
 )
+from steadyclick.core.mouse import _screen_scale_at, physical_to_logical
 from steadyclick.core.state import MouseButton
 
 DEFAULT_MAX_STEPS = 10_000
@@ -141,3 +144,242 @@ def convert_events(
         skipped_char_events=skipped_chars,
         dropped_events=dropped,
     )
+
+
+_MODIFIER_DISPLAY = {"<ctrl>": "Ctrl", "<shift>": "Shift", "<alt>": "Alt", "<cmd>": "Meta"}
+_MODIFIER_ORDER = ("<ctrl>", "<shift>", "<alt>", "<cmd>")
+_SPECIAL_NAMES = {
+    "space": "Space",
+    "enter": "Enter",
+    "esc": "Esc",
+    "tab": "Tab",
+    "backspace": "Backspace",
+    "delete": "Delete",
+    "insert": "Insert",
+    "home": "Home",
+    "end": "End",
+    "page_up": "PageUp",
+    "page_down": "PageDown",
+    "up": "Up",
+    "down": "Down",
+    "left": "Left",
+    "right": "Right",
+    "caps_lock": "CapsLock",
+    "num_lock": "NumLock",
+    "scroll_lock": "ScrollLock",
+    "print_screen": "PrintScreen",
+    "pause": "Pause",
+}
+
+
+def _default_listener_factory(mouse_cb, key_cb):
+    from pynput import keyboard, mouse
+
+    return [
+        mouse.Listener(
+            on_click=mouse_cb["click"], on_move=mouse_cb["move"], on_scroll=mouse_cb["scroll"]
+        ),
+        keyboard.Listener(on_press=key_cb["press"], on_release=key_cb["release"]),
+    ]
+
+
+class Recorder:
+    """Captures input events into memory only; converts on stop().
+
+    Printable character keystrokes are tagged printable and dropped by
+    convert_events, so typed text (including passwords) is never stored
+    in a profile. Excluded foreground apps pause capture entirely.
+    """
+
+    def __init__(
+        self,
+        listener_factory=None,
+        clock=_time.monotonic,
+        excluded_apps=(),
+        foreground_app=None,
+        max_duration_s: float = 300.0,
+        max_events: int = DEFAULT_MAX_STEPS,
+    ) -> None:
+        self._factory = listener_factory or _default_listener_factory
+        self._clock = clock
+        self._foreground_app = foreground_app
+        self._max_duration_s = float(max_duration_s)
+        self._max_events = int(max_events)
+        self._excluded_apps = {str(a).strip().lower() for a in excluded_apps if str(a).strip()}
+        self._events: list = []
+        self._listeners: list = []
+        self._recording = False
+        self._started_at: float | None = None
+        self._last_elapsed_s = 0.0
+        self._pressed_modifiers: set[str] = set()
+        self.skipped_excluded = 0
+
+    @property
+    def excluded_apps(self) -> set[str]:
+        return set(self._excluded_apps)
+
+    @excluded_apps.setter
+    def excluded_apps(self, values) -> None:
+        self._excluded_apps = {str(a).strip().lower() for a in values if str(a).strip()}
+
+    @property
+    def is_recording(self) -> bool:
+        return self._recording
+
+    @property
+    def event_count(self) -> int:
+        return len(self._events)
+
+    def elapsed_s(self) -> float:
+        if self._recording and self._started_at is not None:
+            return max(0.0, self._clock() - self._started_at)
+        return self._last_elapsed_s
+
+    def start(self) -> bool:
+        if self._recording:
+            return False
+        self._events.clear()
+        self.skipped_excluded = 0
+        self._pressed_modifiers.clear()
+        mouse_cb = {
+            "click": self._on_mouse_click,
+            "move": self._on_mouse_move,
+            "scroll": self._on_mouse_scroll,
+        }
+        key_cb = {"press": self._on_key_press, "release": self._on_key_release}
+        self._listeners = list(self._factory(mouse_cb, key_cb))
+        self._started_at = self._clock()
+        self._recording = True
+        for listener in self._listeners:
+            listener.start()
+        return True
+
+    def stop(self) -> RecordingResult:
+        result = convert_events(list(self._events))
+        self._stop_listeners()
+        self._events.clear()
+        return result
+
+    def discard(self) -> None:
+        self._stop_listeners()
+        self._events.clear()
+
+    def _stop_listeners(self) -> None:
+        if self._started_at is not None:
+            self._last_elapsed_s = max(0.0, self._clock() - self._started_at)
+        self._recording = False
+        for listener in self._listeners:
+            with contextlib.suppress(Exception):
+                listener.stop()
+        self._listeners = []
+        self._pressed_modifiers.clear()
+
+    def _now_ms(self) -> int:
+        if self._started_at is None:
+            return 0
+        return int((self._clock() - self._started_at) * 1000)
+
+    def _is_excluded(self) -> bool:
+        if self._foreground_app is None or not self._excluded_apps:
+            return False
+        try:
+            current = self._foreground_app()
+        except Exception:
+            return False
+        return bool(current) and str(current).strip().lower() in self._excluded_apps
+
+    def _append(self, event) -> None:
+        if not self._recording:
+            return
+        if self._is_excluded():
+            self.skipped_excluded += 1
+            return
+        if self.elapsed_s() > self._max_duration_s or len(self._events) >= self._max_events:
+            self._stop_listeners()  # caps reached: keep buffer for stop() conversion
+            return
+        self._events.append(event)
+
+    @staticmethod
+    def _logical(x, y) -> tuple[int, int]:
+        scale = _screen_scale_at(x, y, 1.0)
+        return physical_to_logical(int(x), int(y), scale)
+
+    def _on_mouse_click(self, x, y, button, pressed) -> None:
+        lx, ly = self._logical(x, y)
+        name = getattr(button, "name", None) or "left"
+        self._append(
+            MouseEvent(
+                "press" if pressed else "release",
+                lx,
+                ly,
+                MouseButton.from_value(str(name)),
+                self._now_ms(),
+            )
+        )
+
+    def _on_mouse_move(self, x, y) -> None:
+        lx, ly = self._logical(x, y)
+        self._append(MouseEvent("move", lx, ly, None, self._now_ms()))
+
+    def _on_mouse_scroll(self, x, y, _dx, _dy) -> None:
+        lx, ly = self._logical(x, y)
+        self._append(MouseEvent("wheel", lx, ly, None, self._now_ms()))
+
+    @staticmethod
+    def _modifier_token(key) -> str | None:
+        name = getattr(key, "name", None)
+        if not isinstance(name, str) or not name:
+            return None
+        lowered = name.lower()
+        if lowered.startswith("ctrl"):
+            return "<ctrl>"
+        if lowered.startswith("shift"):
+            return "<shift>"
+        if lowered.startswith("alt"):
+            return "<alt>"
+        if lowered.startswith(("cmd", "meta", "win", "super")):
+            return "<cmd>"
+        return None
+
+    def _key_spec(self, key) -> tuple[str, bool] | None:
+        """(spec, printable) for a key event, or None for modifiers/unknowns."""
+        name = getattr(key, "name", None)
+        if isinstance(name, str) and name:
+            lowered = name.lower()
+            if lowered.startswith(("ctrl", "shift", "alt", "cmd", "meta", "win", "super")):
+                return None
+            if lowered in _SPECIAL_NAMES:
+                return (_SPECIAL_NAMES[lowered], False)
+            if len(lowered) == 2 and lowered[0] == "f" and lowered[1].isdigit():
+                return (lowered.upper(), False)
+            return (name.title(), False)
+        char = getattr(key, "char", None)
+        if isinstance(char, str) and char:
+            return (char, True)
+        return None
+
+    def _with_modifiers(self, spec: str) -> str:
+        prefixes = [_MODIFIER_DISPLAY[m] for m in _MODIFIER_ORDER if m in self._pressed_modifiers]
+        return "+".join([*prefixes, spec]) if prefixes else spec
+
+    def _on_key_press(self, key) -> None:
+        modifier = self._modifier_token(key)
+        if modifier is not None:
+            self._pressed_modifiers.add(modifier)
+            return
+        parsed = self._key_spec(key)
+        if parsed is None:
+            return
+        spec, printable = parsed
+        self._append(KeyEvent("press", self._with_modifiers(spec), self._now_ms(), printable))
+
+    def _on_key_release(self, key) -> None:
+        modifier = self._modifier_token(key)
+        if modifier is not None:
+            self._pressed_modifiers.discard(modifier)
+            return
+        parsed = self._key_spec(key)
+        if parsed is None:
+            return
+        spec, printable = parsed
+        self._append(KeyEvent("release", self._with_modifiers(spec), self._now_ms(), printable))

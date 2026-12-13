@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.20.0
+
+- **Macro recording (Phase A):** the Builder's Record button captures
+  mouse clicks/drags and special keys behind a visible recording pill
+  (Stop & review / Discard, F12 panics discard). Converted steps land
+  in the editor for review — typed characters are never recorded.
+  Per-app exclusions pause capture while an excluded app is in front.
+- Automation v2 queue item 2.
+
 ## 1.19.0
 
 - **Recording core (internal, no UI yet):** pure event→steps conversion

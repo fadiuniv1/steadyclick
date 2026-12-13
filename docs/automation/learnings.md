@@ -229,6 +229,23 @@ generalises.
   2027-01-13, night-window check, finish protocol resumes weekly).
   Cadence rationale is recorded in the v2 plan.
 
+## 2026-12-13 — Automation v2 resumed immediately: recording listener UI (1.20.0)
+
+- User directed: no overnight-only restriction — start now. Shipped
+  recording Phase A UI: `Recorder` listener adapter (physical→logical
+  conversion via the shared mouse scaling helpers, modifier tracking,
+  caps, per-app exclusions via foreground process name), Builder
+  Record button + Exclude-current-app, the recording pill, panic =
+  discard, and conversion into the Builder list for review.
+- Wiring lesson: template/recorder directories must derive from the
+  same MacroStore path the UI saves to (app, window defaults, and
+  tests now align `templates_dir` the same way recording exclusions
+  align through config).
+- Automation restarted without the night-window restriction
+  (45-minute cadence until 2026-12-13 08:30, then finish protocol:
+  release, delete itself, resume weekly). Next queue: image masking
+  refinements.
+
 ## 2026-12-12 overnight run 10: templates + estimates + shortcuts (1.17.0)
 
 - Shipped Builder templates (Click ×3, Wait → find + click, Repeat

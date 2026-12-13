@@ -23,7 +23,8 @@
 2. **Recording listener + pill UI** — pynput listener lifecycle,
    visible recording pill with caps/discard, Builder integration
    (Record button → convert → review list). Follows
-   `2026-12-12-macro-recording-design.md` exactly.
+   `2026-12-12-macro-recording-design.md` exactly. **Shipped 1.20.0
+   (2026-12-13 immediate restart).**
 3. **Image matching refinements** — background masking for templates
    and nearest-of-many match choice.
 4. **Release train:** every 4 shipped tasks (or at finish), build the

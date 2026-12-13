@@ -359,6 +359,23 @@ def test_builder_500_steps_open_and_edit_within_budget(qtbot, tmp_path):
     assert elapsed < 10.0, f"500-step open+edit took {elapsed:.1f}s"
 
 
+def test_builder_record_button_emits_signal(qtbot, tmp_path):
+    runner = MacroRunner(FakeMouse(), FakeKeyboard(), screen=FakeScreen(ScreenFrame(0, 0, ())))
+    dialog = MacroBuilderDialog(
+        steps=[], runner=runner, store=MacroStore(tmp_path / "m.json"), pick_region=lambda: None
+    )
+    qtbot.addWidget(dialog)
+    dialog.show()
+    seen = []
+    dialog.record_toggle_requested.connect(lambda: seen.append(True))
+    dialog.record_button.click()
+    assert seen == [True]
+    dialog.set_recording_state(True)
+    assert "Stop" in dialog.record_button.text()
+    dialog.set_recording_state(False)
+    assert "Record" in dialog.record_button.text()
+
+
 def test_inspector_edit_does_not_rebuild_whole_list(qtbot, tmp_path):
     runner = MacroRunner(FakeMouse(), FakeKeyboard(), screen=FakeScreen(ScreenFrame(0, 0, ())))
     steps = [DelayStep(100 + i) for i in range(50)]

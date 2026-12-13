@@ -250,6 +250,9 @@ class ThumbnailCanvas(QWidget):
 
 
 class MacroBuilderDialog(QDialog):
+    record_toggle_requested = Signal()
+    exclude_current_requested = Signal()
+
     def __init__(
         self,
         parent=None,
@@ -456,6 +459,22 @@ class MacroBuilderDialog(QDialog):
         template_row.addWidget(self.template_wait_find_button)
         template_row.addWidget(self.template_repeat_fixed_button)
         layout.addLayout(template_row)
+
+        record_row = QHBoxLayout()
+        self.record_button = self._small_button("● Record", "builderRecordButton")
+        self.record_button.setToolTip(
+            "Record mouse/special-key actions into steps. Typed characters are never recorded."
+        )
+        self.record_button.clicked.connect(self.record_toggle_requested.emit)
+        self.exclude_current_button = self._small_button("Exclude current app", "builderExcludeApp")
+        self.exclude_current_button.setToolTip(
+            "Pause recording while this app is in the foreground"
+        )
+        self.exclude_current_button.clicked.connect(self.exclude_current_requested.emit)
+        record_row.addWidget(self.record_button)
+        record_row.addWidget(self.exclude_current_button)
+        record_row.addStretch(1)
+        layout.addLayout(record_row)
         return box
 
     def _small_button(self, text: str, name: str) -> QPushButton:
@@ -935,6 +954,10 @@ class MacroBuilderDialog(QDialog):
     def _selected_index(self) -> int:
         row = self.step_list.currentRow()
         return row if 0 <= row < len(self._steps) else -1
+
+    def set_recording_state(self, active: bool) -> None:
+        if hasattr(self, "record_button"):
+            self.record_button.setText("■ Stop & review" if active else "● Record")
 
     def _insert_steps(self, steps) -> None:
         if not steps:

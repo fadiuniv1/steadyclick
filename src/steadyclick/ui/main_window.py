@@ -48,6 +48,7 @@ from steadyclick.core.macro import (
 )
 from steadyclick.core.mouse import create_mouse
 from steadyclick.core.profiles import MacroStore
+from steadyclick.core.recording import Recorder
 from steadyclick.core.safety import (
     HARD_MAX_CLICKS,
     MAX_INTERVAL_MS,
@@ -62,10 +63,15 @@ from steadyclick.core.state import (
     ClickerState,
     MouseButton,
 )
-from steadyclick.platform.windows import foreground_window, is_foreground
+from steadyclick.platform.windows import (
+    foreground_process_name,
+    foreground_window,
+    is_foreground,
+)
 from steadyclick.ui.click_feedback import ClickPulse
 from steadyclick.ui.collapsible import CollapsibleSection
 from steadyclick.ui.macro_builder import MacroBuilderDialog, step_icon
+from steadyclick.ui.recording_pill import RecordingPill
 from steadyclick.ui.region_picker import RegionPickerDialog
 
 MIN_WINDOW_WIDTH = 480
@@ -113,6 +119,7 @@ class MainWindow(QMainWindow):
         clicker: Clicker,
         macro_runner: MacroRunner | None = None,
         macro_store: MacroStore | None = None,
+        recorder=None,
         parent=None,
     ) -> None:
         super().__init__(parent)
@@ -129,6 +136,13 @@ class MainWindow(QMainWindow):
         self._find_palette_dirty = False
         self._builder_dialog = None
         self._steps_clipboard: list = []
+        self._recorder = recorder or Recorder(
+            excluded_apps=config.excluded_apps,
+            foreground_app=foreground_process_name,
+        )
+        self._pill = RecordingPill(self)
+        self._pill.stop_requested.connect(lambda: self._finish_recording(discard=False))
+        self._pill.discard_requested.connect(lambda: self._finish_recording(discard=True))
         self._trial_restore = None
         self._trial_was_running = False
         self._last_seen_clicks = 0
@@ -657,6 +671,70 @@ class MainWindow(QMainWindow):
         self._macro_steps = list(steps)
         self._macro_refresh_list()
 
+    def _toggle_recording(self) -> None:
+        dialog = self._builder_dialog
+        if dialog is None:
+            return
+        if self._recorder.is_recording:
+            self._finish_recording(discard=False)
+            return
+        try:
+            started = self._recorder.start()
+        except Exception as exc:
+            dialog.status_label.setText(f"Recording could not start: {exc}")
+            return
+        if started:
+            self._pill.attach(self._recorder)
+            self._pill.show_pill()
+            dialog.set_recording_state(True)
+            dialog.status_label.setText(
+                "Recording… typed characters are not recorded. F12 discards and stops."
+            )
+
+    def _finish_recording(self, discard: bool) -> None:
+        if discard:
+            self.discard_recording()
+            dialog = self._builder_dialog
+            if dialog is not None:
+                dialog.status_label.setText("Recording discarded — nothing was kept.")
+            return
+        result = self._recorder.stop()
+        self._pill.hide_pill()
+        dialog = self._builder_dialog
+        if dialog is not None:
+            dialog.set_recording_state(False)
+            if result.steps:
+                dialog._insert_steps(list(result.steps))
+            dialog.status_label.setText(
+                f"Recorded {len(result.steps)} steps "
+                f"({result.skipped_char_events} typed chars ignored, "
+                f"{result.dropped_events} moves/wheel dropped). "
+                "Review before running."
+            )
+
+    def discard_recording(self) -> None:
+        if self._recorder.is_recording:
+            self._recorder.discard()
+        self._pill.hide_pill()
+        if self._builder_dialog is not None:
+            self._builder_dialog.set_recording_state(False)
+
+    def _exclude_current_app(self) -> None:
+        dialog = self._builder_dialog
+        name = foreground_process_name()
+        if not name:
+            if dialog is not None:
+                dialog.status_label.setText("Could not detect the current app.")
+            return
+        cfg = self.config_from_widgets()
+        if name not in cfg.excluded_apps:
+            cfg = replace(cfg, excluded_apps=tuple([*cfg.excluded_apps, name]))
+            self._base_config = cfg.sanitized()
+            self._recorder.excluded_apps = set(self._base_config.excluded_apps)
+            self.config_changed.emit(cfg)
+        if dialog is not None:
+            dialog.status_label.setText(f"Excluded {name} — recording pauses while it is in front.")
+
     def _open_macro_builder(self) -> None:
         if self._builder_dialog is not None:
             self._builder_dialog.raise_()
@@ -671,10 +749,14 @@ class MainWindow(QMainWindow):
             clipboard=self._steps_clipboard,
         )
         self._builder_dialog = dialog
+        dialog.record_toggle_requested.connect(self._toggle_recording)
+        dialog.exclude_current_requested.connect(self._exclude_current_app)
         dialog.finished.connect(lambda result: self._on_builder_finished(dialog, result))
         dialog.show()
 
     def _on_builder_finished(self, dialog, result) -> None:
+        if self._recorder.is_recording:
+            self.discard_recording()
         if result == int(dialog.DialogCode.Accepted):
             self._set_macro_steps(dialog.result_steps())
         self._builder_dialog = None
