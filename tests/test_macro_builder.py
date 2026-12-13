@@ -340,6 +340,25 @@ def test_builder_shortcuts_help_and_ctrl_d(qtbot, tmp_path, monkeypatch):
     assert dialog.result_steps() == [DelayStep(100), DelayStep(100)]
 
 
+def test_builder_500_steps_open_and_edit_within_budget(qtbot, tmp_path):
+    import time
+
+    runner = MacroRunner(FakeMouse(), FakeKeyboard(), screen=FakeScreen(ScreenFrame(0, 0, ())))
+    steps = [DelayStep(100 + (i % 50)) for i in range(500)]
+    started = time.monotonic()
+    dialog = MacroBuilderDialog(
+        steps=steps, runner=runner, store=MacroStore(tmp_path / "m.json"), pick_region=lambda: None
+    )
+    qtbot.addWidget(dialog)
+    dialog.show()
+    dialog.step_list.setCurrentRow(250)
+    dialog.delay_spin.setValue(999)
+    elapsed = time.monotonic() - started
+    assert dialog.result_steps()[250] == DelayStep(999)
+    assert dialog.step_list.count() == 500
+    assert elapsed < 10.0, f"500-step open+edit took {elapsed:.1f}s"
+
+
 def test_inspector_edit_does_not_rebuild_whole_list(qtbot, tmp_path):
     runner = MacroRunner(FakeMouse(), FakeKeyboard(), screen=FakeScreen(ScreenFrame(0, 0, ())))
     steps = [DelayStep(100 + i) for i in range(50)]

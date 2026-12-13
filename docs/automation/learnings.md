@@ -240,6 +240,22 @@ generalises.
 - Automation improvement: none recorded this run. Next task:
   Task 12, performance & packaging sweep.
 
+## 2026-12-13 overnight run 12: performance & packaging (1.18.1)
+
+- Added a 500-step Builder regression guard (open + select + inspector
+  edit well within budget, step count/content verified).
+- Packaging: spec excludes unused Qt modules (Network/Qml/Quick/
+  WebEngine/Multimedia/Bluetooth/Sensors/SerialPort/Sql); dist folder
+  112.1 MB → 110.4 MB. Trimmed exe smoke-launched successfully
+  (window process responding) and was closed afterwards so later
+  automation runs don't skip.
+- App import measured at ~0.55 s (`python -c "import steadyclick.app"`,
+  local machine). Most bundle size is Qt itself; further trims would
+  need plugin-level analysis disproportionate to the gain.
+- Automation improvement: none recorded this run. Overnight queue is
+  now complete (Tasks 1–12); next automation run performs the finish
+  protocol (final zip + release, delete overnight, resume weekly).
+
 ## 2026-12-12 overnight run 7: image multi-scale + grayscale (1.15.0)
 
 - Shipped multi-scale template search (0.75×/1×/1.5×, closest-to-1.0

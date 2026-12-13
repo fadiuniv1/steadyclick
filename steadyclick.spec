@@ -14,7 +14,22 @@ a = Analysis(
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
-    excludes=["tkinter", "matplotlib", "numpy"],
+    excludes=[
+        "tkinter",
+        "matplotlib",
+        "numpy",
+        # Qt modules SteadyClick never imports (keeps the bundle leaner).
+        "PySide6.QtNetwork",
+        "PySide6.QtQml",
+        "PySide6.QtQuick",
+        "PySide6.QtWebEngineCore",
+        "PySide6.QtWebEngineWidgets",
+        "PySide6.QtMultimedia",
+        "PySide6.QtBluetooth",
+        "PySide6.QtSensors",
+        "PySide6.QtSerialPort",
+        "PySide6.QtSql",
+    ],
     noarchive=False,
 )
 pyz = PYZ(a.pure)

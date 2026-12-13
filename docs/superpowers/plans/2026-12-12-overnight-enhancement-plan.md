@@ -125,8 +125,8 @@
 **Files:** `ui/macro_builder.py` (500-step edit/scroll smoke), `steadyclick.spec` (exclude unused Qt modules if safe), `README.md`
 **Interfaces:** startup-to-window measurement noted in learnings; exe size before/after recorded; no behavior changes.
 
-- [ ] Tests: 500-step builder open + inspector edit completes within the suite's normal budget; packaged exe smoke-launches.
-- [ ] Implement trims found safe; commit `perf: trim startup and package size`; push.
+- [x] Tests: 500-step builder open + inspector edit completes within the suite's normal budget; packaged exe smoke-launches.
+- [x] Implement trims found safe; commit `perf: trim startup and package size`; push.
 
 ---
 

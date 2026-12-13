@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.18.1
+
+- **Performance & packaging sweep:** 500-step Builder open/edit is now
+  regression-tested; the PyInstaller spec excludes unused Qt modules
+  (Network/Qml/Quick/WebEngine/Multimedia/Bluetooth/Sensors/SerialPort/
+  Sql), trimming the dist folder from 112.1 MB to 110.4 MB. App import
+  measured at ~0.55 s.
+- Overnight plan Task 12 of 12.
+
 ## 1.18.0
 
 - **Accessibility sweep:** every interactive control in the main

@@ -269,7 +269,8 @@ pip install pyinstaller
 pyinstaller steadyclick.spec
 ```
 
-This produces `dist\SteadyClick\SteadyClick.exe`. For a per-user installer,
+This produces `dist\SteadyClick\SteadyClick.exe` (~110 MB folder, ~45 MB
+as a zip; the spec excludes unused Qt modules to keep it lean). For a per-user installer,
 wrap that folder with [Inno Setup](https://jrsoftware.org/isinfo.php)
 (point it at `dist\SteadyClick`). Sign the executable/installer for a
 smooth first-run experience on other machines; unsigned builds trigger
