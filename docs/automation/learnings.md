@@ -372,3 +372,11 @@ generalises.
   schedule) instead of logging dead skip-runs until expiry. This run
   executes that wrap-up for v1.15.0 (Tasks 1–8 shipped overnight;
   Tasks 9–12 remain queued for weekly runs).
+
+## 2026-12-13 19:13 — skipped: app running
+
+- Automation v2 (immediate mode) run skipped at preflight: a
+  SteadyClick instance (PID 11684) is open, so no task was started
+  and nothing was killed. Tree clean at `19d182d` (1.20.0).
+- Next run picks the queue at image masking refinements once the app
+  is closed.
