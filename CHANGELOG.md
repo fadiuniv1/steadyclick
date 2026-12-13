@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.19.0
+
+- **Recording core (internal, no UI yet):** pure event→steps conversion
+  in `core/recording.py` — clicks become fixed clicks, drags become
+  move + delayed click, gaps become quantized delays, special keys
+  become key steps. Printable character events are dropped by
+  construction (typed text is never stored). The listener/recording
+  UI follows in a later release.
+- Automation v2 plan: `docs/superpowers/plans/2026-12-13-automation-v2-plan.md`.
+
 ## 1.18.1
 
 - **Performance & packaging sweep:** 500-step Builder open/edit is now

@@ -214,6 +214,21 @@ generalises.
 - Automation improvement: none needed beyond the plan correction.
   Next task: Task 7, image picker phase 2 (multi-scale + grayscale).
 
+## 2026-12-13 — Automation v2 kickoff: recording Phase A core (1.19.0)
+
+- User directed a better automation plan and an ASAP start. Wrote
+  `docs/superpowers/plans/2026-12-13-automation-v2-plan.md`
+  (6-hourly night-window loop, two-strike pause rule, release train
+  every 4 tasks, queue = recording listener UI → image refinements),
+  shipped its queue item 1 as the manual kickoff: pure
+  event→steps conversion in `core/recording.py` (clicks, drags,
+  quantized delays, special keys; printable characters dropped by
+  construction; no listener UI yet).
+- Automation improvement implemented this cycle: the weekly automation
+  is paused and replaced by the v2 frequent loop (6-hourly, expires
+  2027-01-13, night-window check, finish protocol resumes weekly).
+  Cadence rationale is recorded in the v2 plan.
+
 ## 2026-12-12 overnight run 10: templates + estimates + shortcuts (1.17.0)
 
 - Shipped Builder templates (Click ×3, Wait → find + click, Repeat
