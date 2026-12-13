@@ -240,6 +240,24 @@ generalises.
 - Automation improvement: none recorded this run. Next task:
   Task 12, performance & packaging sweep.
 
+## 2026-12-12 overnight run 12: performance & packaging (1.18.1) — queue complete
+
+- Shipped the final overnight task: 500-step Builder regression guard,
+  PyInstaller spec trims for unused Qt modules (dist 112.1 MB →
+  110.4 MB, trimmed exe smoke-launched and closed), app import
+  measured at ~0.55 s.
+- **Overnight queue complete (Tasks 1–12):** hold-to-repeat (1.9.0),
+  click feedback + trials (1.10.0), tabbed settings + geometry
+  (1.11.0), section chapters (1.12.0), builder search/batch/clipboard
+  (1.13.0), library folders/favorites/recents (1.14.0), image
+  multi-scale + grayscale (1.15.0), recording design doc (docs),
+  key chords/holds (1.16.0), templates/estimates/shortcuts (1.17.0),
+  accessibility sweep (1.18.0), performance/packaging (1.18.1).
+- Finish protocol: final zip built from HEAD and published as GitHub
+  release v1.18.1; overnight automation deleted; the paused weekly
+  Sunday automation resumed. Remaining roadmap: recording Phase A
+  implementation (per the approved design doc), then weekly cadence.
+
 ## 2026-12-13 overnight run 12: performance & packaging (1.18.1)
 
 - Added a 500-step Builder regression guard (open + select + inspector
