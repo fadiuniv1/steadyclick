@@ -229,6 +229,22 @@ generalises.
   2027-01-13, night-window check, finish protocol resumes weekly).
   Cadence rationale is recorded in the v2 plan.
 
+## 2026-12-13 — Automation v3: better plan, prompt-as-code, resumed
+
+- User directed: better automation plan, self-enhancing automation,
+  README tutorial for standalone/running, resume the newer automation.
+- Wrote `docs/superpowers/plans/2026-12-13-automation-v3-plan.md`:
+  6-hourly night-window loop (22:00–08:00, silent out-of-window ends),
+  two-strike self-pause, release train every 4 tasks, structured
+  learnings metrics, and a finish protocol that resumes weekly.
+- Canonical prompt now lives in `docs/automation/prompt-v3.txt`
+  (prompt-as-code, recreated from file after any documented edit).
+- README gained **Running it**: standalone zip steps, from-source,
+  pythonw tip, and build-your-own-zip instructions.
+- Automation swap executed with this docs commit: weekly remains
+  paused; v3 active (6-hourly, first working run tonight 03:00-ish
+  window, expires 2027-01-13). Next queue: image masking refinements.
+
 ## 2026-12-13 — Automation v2 resumed immediately: recording listener UI (1.20.0)
 
 - User directed: no overnight-only restriction — start now. Shipped

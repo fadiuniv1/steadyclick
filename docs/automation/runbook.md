@@ -146,6 +146,14 @@ signal without noise). Expires after one year so it is reviewed, not
 forgotten. The user can pause/resume/delete it from OpenCode at any
 time.
 
+**Automation v3 (active since 2026-12-13)** supersedes the weekly
+cadence while it runs: every 6 hours, night window 22:00–08:00 only,
+expires 2027-01-13. Its canonical prompt lives in
+`docs/automation/prompt-v3.txt` (prompt-as-code: edit that file, then
+recreate the automation from it). The weekly automation stays paused
+until v3's finish protocol resumes it. See
+`docs/superpowers/plans/2026-12-13-automation-v3-plan.md`.
+
 ### Overnight windows and the cutoff protocol
 
 For time-boxed overnight windows (frequent cadence + hard expiry), the

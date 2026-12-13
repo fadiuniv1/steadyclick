@@ -65,9 +65,24 @@ pointing it at anything important. You are responsible for what gets
 clicked. SteadyClick does not hide itself, bypass anti-cheat or security
 features, or automate other people's computers.
 
-## Quick start
+## Running it
 
-Requires Python 3.11+.
+### Option A — Standalone download (no Python needed)
+
+1. Open the [latest release](https://github.com/fadiuniv1/steadyclick/releases/latest).
+2. Download `SteadyClick-<version>-windows-x64.zip` from the release assets.
+3. Unzip it anywhere (e.g. Desktop) — you'll get a `SteadyClick` folder.
+4. Run `SteadyClick\SteadyClick.exe`. The exe is unsigned, so Windows
+   SmartScreen may warn on first run — choose **More info → Run anyway**
+   only if you trust this source build.
+5. It opens **stopped**. Move the mouse where you want clicks, press
+   **Start clicking** (or `F6`), and `F12` / **Stop now** stops instantly.
+
+### Option B — Run from source
+
+Requires Python 3.11 or newer.
+
+## Quick start
 
 ```powershell
 # from this folder
@@ -81,6 +96,19 @@ Then:
 2. Press **Start clicking** or the `F6` hotkey (works while another app
    is focused).
 3. Press `F12` or **Stop now** to stop immediately.
+
+Tip: from source, `pythonw -m steadyclick` launches without a console
+window; the `steadyclick` command keeps one (useful for CLI mode).
+
+### Build your own standalone zip
+
+```powershell
+pip install pyinstaller
+pyinstaller steadyclick.spec        # -> dist\SteadyClick\SteadyClick.exe
+Compress-Archive -Path dist\SteadyClick -DestinationPath SteadyClick.zip
+```
+
+See **Packaging (Windows .exe)** below for installer/signing notes.
 
 ### Hotkeys (default, remappable in Settings)
 
