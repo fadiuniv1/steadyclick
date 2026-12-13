@@ -380,3 +380,14 @@ generalises.
   and nothing was killed. Tree clean at `19d182d` (1.20.0).
 - Next run picks the queue at image masking refinements once the app
   is closed.
+
+## 2026-12-13 19:58 — skipped: app running (second consecutive — pausing)
+
+- Automation v2 run skipped again at preflight: SteadyClick instance
+  PID 11684 is still open (left open after manual recording tests).
+  This is the second consecutive app-running skip, so per the
+  two-strike rule this automation is now **paused** instead of
+  burning further runs. Nothing was killed; tree clean at `96afdd2`.
+- To resume work: close SteadyClick, then resume
+  "SteadyClick auto-enhance v2" (or start a manual session task) —
+  queue resumes at image masking refinements.
