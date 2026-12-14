@@ -109,6 +109,45 @@ def test_grayscale_matches_luminance_twins_better():
     assert (gray_match.x, gray_match.y) == (10, 8)
 
 
+def test_mask_color_ignores_template_background():
+    from steadyclick.core.imaging import find_all_matches
+
+    # Template: black border (mask) with a red 2x2 center.
+    tpix = [BLACK] * (6 * 4)
+    for yy in (1, 2):
+        for xx in (2, 3):
+            tpix[yy * 6 + xx] = RED
+    template = ScreenFrame(6, 4, tuple(tpix))
+    # Frame: white background with the red center at (20, 10) — the black
+    # template border would never match, so masking is required for a hit.
+    pixels = [WHITE] * (40 * 30)
+    for yy in range(10, 12):
+        for xx in range(20, 22):
+            pixels[yy * 40 + xx] = RED
+    frame = ScreenFrame(40, 30, tuple(pixels))
+
+    unmasked = best_template_match(frame, template)
+    assert unmasked is None or unmasked.score < 0.99
+    masked = best_template_match(frame, template, mask_color=BLACK)
+    assert masked is not None
+    assert masked.score == 1.0
+    # Match top-left such that its red center aligns at (20,10): x=18, y=9.
+    assert (masked.x, masked.y) == (18, 9)
+
+    finds = find_all_matches(frame, template, threshold=0.99, mask_color=BLACK)
+    assert len(finds) == 1 and finds[0].x == 18
+
+
+def test_find_all_matches_nonmax_suppression():
+    from steadyclick.core.imaging import find_all_matches
+
+    frame = frame_with_rect(width=60, height=36, rect=(10, 8, 12, 9))
+    finds = find_all_matches(frame, template_rect(12, 9), threshold=0.99)
+    # Overlapping near-perfect positions collapse to the single best box.
+    assert len(finds) == 1
+    assert (finds[0].x, finds[0].y) == (10, 8)
+
+
 def test_near_match_scores_between():
     frame = frame_with_rect(color=(200, 40, 50))  # close to RED but not exact
     match = best_template_match(frame, template_rect())

@@ -407,3 +407,18 @@ generalises.
 - To resume work: close SteadyClick, then resume
   "SteadyClick auto-enhance v2" (or start a manual session task) —
   queue resumes at image masking refinements.
+
+## 2026-12-15 00:07 — v3: image masking refinements (1.21.0)
+
+- run: task=image-masking-refinements commit=323c94f tests=269 failures=none next=recording-phase-a-polish
+- Shipped mask_color (ignore background pixels) in image matching
+  and match_choice=nearest (pick the qualifying match closest to the
+  search region center) via find_all_matches + NMS. ImageMatchStep
+  now stores both (back-compat defaults: no mask, best).
+- Lesson: when adding mask-aware scoring, total must stay in RGB-
+  channel units (3 per compared pixel), not pixel count - the grayscale
+  luminance test caught the regression immediately.
+- Automation improvement: never mark a task as shipped in learnings
+  before the commit exists; keep the working tree clean across night-
+  window gates (stash or finish) so preflight does not inherit dirty
+  state from a prior out-of-window run.

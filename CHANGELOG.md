@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.21.0
+
+- **Image masking refinements:** image-template matching can ignore a
+  chosen background/mask color (so transparent-style backgrounds don't
+  block a match), and a new "nearest of many" choice picks the match
+  closest to the search region center when several qualify. The
+  `ImageMatchStep` stores `mask_color`/`match_choice` (backward compatible).
+- Automation v3 queue item 1.
+
 ## 1.20.0
 
 - **Macro recording (Phase A):** the Builder's Record button captures
@@ -278,3 +287,4 @@ First release.
 - Single-instance guard; safe shutdown from every path.
 - CLI mode sharing the same core (`steadyclick --cli ...`).
 - PyInstaller spec for a Windows build. No telemetry, no network.
+

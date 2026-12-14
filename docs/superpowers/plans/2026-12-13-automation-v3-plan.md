@@ -24,8 +24,8 @@
 
 ## Queue (first unfinished wins)
 
-1. **Image masking refinements** — background-masked template scoring
-   (ignore transparent/bg pixels) and nearest-of-many match choice.
+1. [x] **Image masking refinements** — background-masked template scoring
+   (ignore transparent/bg pixels) and nearest-of-many match choice. (shipped 1.21.0)
 2. **Recording Phase A polish** — per-app exclusion defaults (browsers,
    password managers), drag-path replay fidelity review.
 3. **Runbook queue remainder** — anything else unfinished in

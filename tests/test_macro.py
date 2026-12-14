@@ -549,6 +549,45 @@ def test_chord_step_round_trip_and_validation():
     assert legacy.hold_ms == 0
 
 
+def test_image_step_mask_and_choice_round_trip():
+    from steadyclick.core.macro import ImageMatchStep, step_from_dict, step_to_dict
+
+    step = ImageMatchStep(template="t.png", mask_color=(12, 34, 56), match_choice="nearest")
+    assert step_from_dict(step_to_dict(step)) == step
+    legacy = step_from_dict(
+        {"type": "image", "template": "t.png", "region": {"x": 0, "y": 0, "width": 9, "height": 9}}
+    )
+    assert legacy.mask_color is None and legacy.match_choice == "best"
+    with pytest.raises(ValueError):
+        ImageMatchStep(template="t.png", match_choice="random")  # type: ignore[arg-type]
+
+
+def test_runner_image_nearest_of_many():
+    from steadyclick.core.macro import ImageMatchStep
+    from steadyclick.core.pixels import ScreenFrame
+
+    red = (220, 30, 40)
+    template = ScreenFrame(4, 4, tuple([red] * 16))
+    pixels = [(0, 0, 0)] * (60 * 36)
+    for ox, oy in ((5, 5), (40, 20)):
+        for yy in range(oy, oy + 4):
+            for xx in range(ox, ox + 4):
+                pixels[yy * 60 + xx] = red
+    frame = ScreenFrame(60, 36, tuple(pixels), origin_x=400, origin_y=300)
+    runner, mouse = _image_rig(frame, template)
+    mouse.pos = (445, 322)  # logical, near the second square's center (442, 322)
+    try:
+        step = ImageMatchStep(
+            region=(400, 300, 60, 36), template="t.png", threshold=0.99, match_choice="nearest"
+        )
+        assert runner.start(Macro("near", steps=(step,)))
+        assert wait_until(lambda: runner.snapshot().state is MacroState.STOPPED)
+        # Center of nearest square: local (42, 22) -> global (442, 322).
+        assert mouse.events == [("move", 442, 322), ("click", MouseButton.LEFT)]
+    finally:
+        runner.shutdown()
+
+
 def test_runner_chord_tap_order_and_hold_panic_release(rig):
     from steadyclick.core.macro import ChordStep
 

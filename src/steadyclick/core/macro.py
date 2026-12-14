@@ -15,7 +15,13 @@ from dataclasses import dataclass
 from enum import StrEnum
 
 from steadyclick.core.hotkeys import normalize_hotkey
-from steadyclick.core.imaging import MULTI_SCALES, MatchResult, best_template_match
+from steadyclick.core.imaging import (
+    MULTI_SCALES,
+    MatchResult,
+    best_template_match,
+    find_all_matches,
+    normalize_mask_color,
+)
 from steadyclick.core.pixels import (
     MAX_PALETTE_COLORS,
     ScreenFrame,
@@ -187,6 +193,8 @@ class ImageMatchStep:
     on_not_found: str = "skip"
     scale_mode: str = "single"
     grayscale: bool = False
+    mask_color: tuple | None = None
+    match_choice: str = "best"
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "button", MouseButton.from_value(self.button))
@@ -231,6 +239,18 @@ class ImageMatchStep:
         if not_found not in ("skip", "stop"):
             raise ValueError(f"on_not_found must be 'skip' or 'stop', got {self.on_not_found!r}.")
         object.__setattr__(self, "on_not_found", not_found)
+        choice = str(self.match_choice).lower()
+        if choice not in ("best", "nearest"):
+            raise ValueError(
+                f"match_choice must be 'best' or 'nearest', got {self.match_choice!r}."
+            )
+        object.__setattr__(self, "match_choice", choice)
+        if self.mask_color is not None:
+            if not isinstance(self.mask_color, (tuple, list)) or len(self.mask_color) != 3:
+                raise ValueError(f"mask_color must be a 3-item sequence, got {self.mask_color!r}.")
+            if not all(isinstance(c, int) and not isinstance(c, bool) for c in self.mask_color):
+                raise ValueError(f"mask_color must contain ints, got {self.mask_color!r}.")
+            object.__setattr__(self, "mask_color", tuple(self.mask_color))
 
     def describe(self) -> str:
         x, y, w, h = self.region
@@ -314,6 +334,8 @@ def step_to_dict(step) -> dict:
             "on_not_found": step.on_not_found,
             "scale_mode": step.scale_mode,
             "grayscale": step.grayscale,
+            "mask_color": list(step.mask_color) if step.mask_color is not None else None,
+            "match_choice": step.match_choice,
         }
     raise TypeError(f"Cannot serialize step: {step!r}")
 
@@ -383,6 +405,8 @@ def step_from_dict(data) -> MacroStep:
             on_not_found=str(data.get("on_not_found") or "skip"),
             scale_mode=str(data.get("scale_mode") or "single"),
             grayscale=bool(data.get("grayscale", False)),
+            mask_color=data.get("mask_color"),
+            match_choice=str(data.get("match_choice") or "best"),
         )
     raise ValueError(f"Unknown macro step type: {kind!r}")
 
@@ -688,17 +712,38 @@ class MacroRunner:
         template = self.load_template(step.template)  # may raise -> ERROR, no click
         if stop_event.is_set():
             return False
-        best = best_template_match(
-            frame,
-            template,
-            scales=MULTI_SCALES if step.scale_mode == "multi" else (1.0,),
-            grayscale=step.grayscale,
-        )
-        if best is None or best.score < step.threshold:
-            if step.on_not_found == "stop":
-                self._pending_stop_reason = StopReason.TEMPLATE_NOT_FOUND
-                return False
-            return True
+        mask_color = normalize_mask_color(step.mask_color)
+        if step.match_choice == "nearest":
+            # All placements at/above threshold, then pick the one
+            # nearest to the region center.
+            matches = find_all_matches(
+                frame, template, threshold=step.threshold, mask_color=mask_color
+            )
+            if not matches:
+                if step.on_not_found == "stop":
+                    self._pending_stop_reason = StopReason.TEMPLATE_NOT_FOUND
+                    return False
+                return True
+            rx, ry, rw, rh = step.region
+            cx = rx + rw // 2
+            cy = ry + rh // 2
+            best = min(
+                matches,
+                key=lambda m: (m.x + m.width // 2 - cx) ** 2 + (m.y + m.height // 2 - cy) ** 2,
+            )
+        else:
+            best = best_template_match(
+                frame,
+                template,
+                scales=MULTI_SCALES if step.scale_mode == "multi" else (1.0,),
+                grayscale=step.grayscale,
+                mask_color=mask_color,
+            )
+            if best is None or best.score < step.threshold:
+                if step.on_not_found == "stop":
+                    self._pending_stop_reason = StopReason.TEMPLATE_NOT_FOUND
+                    return False
+                return True
         if stop_event.is_set() or self._dry_run:
             return not stop_event.is_set()
         global_x, global_y = self._global_match(frame, step.click_point(best))
