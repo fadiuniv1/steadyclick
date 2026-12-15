@@ -24,6 +24,41 @@ THEMES = ("system", "light", "dark", "contrast")
 DENSITIES = ("comfortable", "compact")
 FONT_FAMILIES = ("atkinson", "system")
 
+# Recording exclusions (privacy/safety defaults). Users can add more via the Builder.
+# Matching is case-insensitive on the foreground process name.
+DEFAULT_EXCLUDED_APPS: tuple[str, ...] = (
+    # Browsers
+    "chrome.exe",
+    "chrome",
+    "msedge.exe",
+    "msedge",
+    "firefox.exe",
+    "firefox",
+    "brave.exe",
+    "brave",
+    "opera.exe",
+    "opera",
+    "vivaldi.exe",
+    "vivaldi",
+    "chromium.exe",
+    "chromium",
+    # Password managers
+    "1password.exe",
+    "1password",
+    "bitwarden.exe",
+    "bitwarden",
+    "keepass.exe",
+    "keepass",
+    "keepassxc.exe",
+    "keepassxc",
+    "lastpass.exe",
+    "lastpass",
+    "dashlane.exe",
+    "dashlane",
+    "nordpass.exe",
+    "nordpass",
+)
+
 
 def _clamp_dim(value: object, lo: int, hi: int, default: int) -> int:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
@@ -71,7 +106,7 @@ class AppConfig:
     window_y: int = 0
     window_width: int = 560
     window_height: int = 600
-    excluded_apps: tuple = ()
+    excluded_apps: tuple = DEFAULT_EXCLUDED_APPS
     click_feedback: bool = True
     reduce_motion: bool = False
     hotkeys: HotkeyBindings = field(default_factory=HotkeyBindings)
@@ -204,9 +239,11 @@ class AppConfig:
             window_height=_clamp_dim(
                 data.get("window_height", base.window_height), 420, 10_000, 600
             ),
-            excluded_apps=tuple(str(a) for a in data.get("excluded_apps", ()) if isinstance(a, str))
-            if isinstance(data.get("excluded_apps"), (list, tuple))
-            else (),
+            excluded_apps=(
+                tuple(str(a) for a in data.get("excluded_apps", ()) if isinstance(a, str))
+                if isinstance(data.get("excluded_apps"), (list, tuple))
+                else base.excluded_apps
+            ),
             mode=str(data.get("mode", base.mode)),
             pattern=str(data.get("pattern", base.pattern)),
             pattern_end_ms=(

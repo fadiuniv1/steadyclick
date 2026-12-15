@@ -134,3 +134,19 @@ def test_pill_refresh_and_buttons(qtbot):
     pill.discard_button.click()
     pill.stop_button.click()
     assert seen == ["stop"]
+
+
+def test_stop_result_carries_skipped_excluded_count(monkeypatch):
+    fg = {"name": "1password.exe"}
+    recorder, made = _rig(
+        monkeypatch, excluded_apps={"1password.exe"}, foreground_app=lambda: fg["name"]
+    )
+    recorder.start()
+    cb = made["listener"].mouse_cb
+    cb["click"](10, 10, _btn("left"), True)  # excluded
+    fg["name"] = "notepad.exe"
+    cb["click"](20, 20, _btn("left"), True)
+    cb["click"](20, 20, _btn("left"), False)
+    result = recorder.stop()
+    assert result.skipped_excluded == 1
+    assert len(result.steps) == 1

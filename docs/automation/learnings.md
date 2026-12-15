@@ -422,3 +422,18 @@ generalises.
   before the commit exists; keep the working tree clean across night-
   window gates (stash or finish) so preflight does not inherit dirty
   state from a prior out-of-window run.
+
+
+## 2026-12-15 23:35 - v3: recording Phase A polish (1.22.0)
+
+- run: task=recording-phase-a-polish commit=pending tests=271 failures=none next=runbook-queue-remainder
+- Added privacy/safety default recording exclusions for common browsers
+  and password managers (case-insensitive process names, incl. mac/linux
+  names), while keeping explicit user override/clear behavior. Recording
+  result/status now reports excluded-app events ignored; pill/status copy
+  clarified. Drag-path replay fidelity reviewed: existing conversion
+  (Move start + hold Delay + Click end) and tests already cover it, so no
+  behavior change.
+- Lesson: when changing config defaults, distinguish "key missing" (keep
+  safe defaults) from "key explicitly set to empty" (respect user intent);
+  tests should lock both cases.

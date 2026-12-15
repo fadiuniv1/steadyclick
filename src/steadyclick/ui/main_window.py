@@ -688,7 +688,7 @@ class MainWindow(QMainWindow):
             self._pill.show_pill()
             dialog.set_recording_state(True)
             dialog.status_label.setText(
-                "Recording… typed characters are not recorded. F12 discards and stops."
+                "Recording... typed characters are never recorded. F12 discards and stops."
             )
 
     def _finish_recording(self, discard: bool) -> None:
@@ -705,10 +705,12 @@ class MainWindow(QMainWindow):
             dialog.set_recording_state(False)
             if result.steps:
                 dialog._insert_steps(list(result.steps))
+            excluded = getattr(result, "skipped_excluded", 0)
+            excluded_note = f", {excluded} excluded-app events ignored" if excluded else ""
             dialog.status_label.setText(
                 f"Recorded {len(result.steps)} steps "
                 f"({result.skipped_char_events} typed chars ignored, "
-                f"{result.dropped_events} moves/wheel dropped). "
+                f"{result.dropped_events} moves/wheel dropped{excluded_note}). "
                 "Review before running."
             )
 
@@ -733,7 +735,9 @@ class MainWindow(QMainWindow):
             self._recorder.excluded_apps = set(self._base_config.excluded_apps)
             self.config_changed.emit(cfg)
         if dialog is not None:
-            dialog.status_label.setText(f"Excluded {name} — recording pauses while it is in front.")
+            dialog.status_label.setText(
+                f"Excluded {name} - recording pauses while it is in front (saved)."
+            )
 
     def _open_macro_builder(self) -> None:
         if self._builder_dialog is not None:

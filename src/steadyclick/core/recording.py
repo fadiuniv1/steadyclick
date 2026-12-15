@@ -52,6 +52,7 @@ class RecordingResult:
     steps: tuple[MacroStep, ...]
     skipped_char_events: int = 0
     dropped_events: int = 0
+    skipped_excluded: int = 0
 
 
 def _quantized_delay(gap_ms: int) -> int:
@@ -255,10 +256,15 @@ class Recorder:
         return True
 
     def stop(self) -> RecordingResult:
-        result = convert_events(list(self._events))
+        result = convert_events(list(self._events), max_steps=self._max_events)
         self._stop_listeners()
         self._events.clear()
-        return result
+        return RecordingResult(
+            steps=result.steps,
+            skipped_char_events=result.skipped_char_events,
+            dropped_events=result.dropped_events,
+            skipped_excluded=self.skipped_excluded,
+        )
 
     def discard(self) -> None:
         self._stop_listeners()

@@ -443,14 +443,14 @@ class MacroBuilderDialog(QDialog):
         templates_title = QLabel("Templates", self, objectName="sectionLabel")
         layout.addWidget(templates_title)
         template_row = QHBoxLayout()
-        self.template_click3_button = self._small_button("Click ×3", "builderTplClick3")
+        self.template_click3_button = self._small_button("Click x3", "builderTplClick3")
         self.template_click3_button.clicked.connect(lambda: self._insert_template("click3"))
         self.template_wait_find_button = self._small_button(
-            "Wait → find + click", "builderTplWaitFind"
+            "Wait -> find + click", "builderTplWaitFind"
         )
         self.template_wait_find_button.clicked.connect(lambda: self._insert_template("wait_find"))
         self.template_repeat_fixed_button = self._small_button(
-            "Repeat fixed ×10", "builderTplRepeatFixed"
+            "Repeat fixed x10", "builderTplRepeatFixed"
         )
         self.template_repeat_fixed_button.clicked.connect(
             lambda: self._insert_template("repeat_fixed")

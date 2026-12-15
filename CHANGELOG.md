@@ -1,6 +1,16 @@
 # Changelog
 
-## 1.21.0
+## 1.22.0
+
+- **Recording polish (Phase A):** recording now excludes common browsers
+  and password managers by default (privacy/safety), while still letting
+  you add or clear exclusions. The recording pill/status messaging is
+  clearer, and recording results report how many events were ignored
+  because an excluded app was in front. Drag recording fidelity reviewed
+  (press point move + hold delay + release-point click) with no behavior
+  change.
+- Automation v3 queue item 2.
+
 
 - **Image masking refinements:** image-template matching can ignore a
   chosen background/mask color (so transparent-style backgrounds don't

@@ -89,6 +89,23 @@ def test_atomic_save_preserves_valid_file_on_failure(tmp_path, monkeypatch):
     assert p.read_text(encoding="utf-8") == before
 
 
+def test_excluded_apps_privacy_defaults_and_overrides():
+    c = AppConfig()
+    # Privacy/safety defaults exclude common browsers and password managers.
+    assert "chrome.exe" in c.excluded_apps
+    assert "msedge.exe" in c.excluded_apps
+    assert "1password.exe" in c.excluded_apps
+    assert "keepassxc.exe" in c.excluded_apps
+    # Missing key (older configs) keeps the safe defaults.
+    loaded = AppConfig.from_dict({"interval_ms": 100})
+    assert "chrome.exe" in loaded.excluded_apps
+    # Explicit list overrides defaults (user can clear/edit).
+    cleared = AppConfig.from_dict({"excluded_apps": []})
+    assert cleared.excluded_apps == ()
+    custom = AppConfig.from_dict({"excluded_apps": ["MyApp.exe", "  "]})
+    assert custom.excluded_apps == ("myapp.exe",)
+
+
 def test_window_geometry_defaults_and_clamps():
     c = AppConfig()
     assert (c.window_x, c.window_y, c.window_width, c.window_height) == (0, 0, 560, 600)
