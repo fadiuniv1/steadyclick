@@ -426,7 +426,7 @@ generalises.
 
 ## 2026-12-15 23:35 - v3: recording Phase A polish (1.22.0)
 
-- run: task=recording-phase-a-polish commit=pending tests=271 failures=none next=runbook-queue-remainder
+- run: task=recording-phase-a-polish commit=27175a8 tests=271 failures=none next=runbook-queue-remainder
 - Added privacy/safety default recording exclusions for common browsers
   and password managers (case-insensitive process names, incl. mac/linux
   names), while keeping explicit user override/clear behavior. Recording
