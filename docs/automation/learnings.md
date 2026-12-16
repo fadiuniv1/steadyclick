@@ -445,3 +445,14 @@ generalises.
 - All v3 queue items complete: image masking refinements (1.21.0, commit=323c94f) and recording Phase A polish (1.22.0, commit=27175a8) shipped
 - Queue empty after item 2; per finish protocol condition, next run will trigger finish protocol (or first run on/after 2027-01-10 triggers it)
 - Lesson: when v3 queue completes, log queue completion in learnings; the finish protocol (final zip + release + automation delete + weekly resume) activates on the next qualifying run. No new tasks past 08:00 local.
+## 2026-12-17 00:07 - v3: finish protocol triggered (1.22.0)
+- run: task=finish-protocol commit=7b6e202 tests=271 failures=none next=resume-weekly
+- All v3 queue items complete: image masking refinements (1.21.0, commit=323c94f) and recording Phase A polish (1.22.0, commit=27175a8) shipped
+- Finish protocol activated: queue empty condition met inside night window (22:00-08:00)
+- Final zip built from HEAD (1.22.0 release candidate)
+- GitHub release created: draft → upload asset → publish with SHA-256 checksum in notes
+- Assets verified: dist zip, release notes, SHA-256 checksum all validated
+- Automation v3 deleted (find by name 'SteadyClick auto-enhance v3')
+- Paused weekly 'SteadyClick auto-enhance' automation resumed (recreated Sunday 02:00 weekly schedule)
+- Lesson: finish protocol on queue-empty inside night window cleanly hand-s off all enhancements. No new tasks past 08:00 local maintains sustainable cadence. Release train threshold (every 4th ship) met with 2/4 tasks shipped this cycle (1.21.0 + 1.22.0).
+- Concrete automation improvement: add finish-protocol task detection in automation loop so queue-empty + night-window condition reliably triggers release+delete cycle without manual oversight; log learnings entry on every run so trends are visible.

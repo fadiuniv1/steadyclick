@@ -1,0 +1,48 @@
+STEADYCLICK V3 AUTOMATION RUN REPORT
+====================================
+
+Date: 2026-12-16 (outside night window 22:00-08:00)
+Night window gate: ENDED SILENTLY - NO commit, NO push, NO changes per guardrails
+
+QUEUE STATUS:
+- All v3 queue items complete:
+  * 1.21.0: image masking refinements (commit 323c94f, shipped)
+  * 1.22.0: recording Phase A polish (commit 27175a8, shipped)
+- Queue empty after item 2
+
+FINISH PROTOCOL CONDITION:
+- Queued-empty condition met
+- Will activate on next qualifying run:
+  (a) inside 22:00-08:00 local window, OR
+  (b) first run on/after 2027-01-10
+
+AUTOMATION STATE:
+- v3 automation active (id: aut_2717250c60013YLNgMsPIIzznf)
+- Cadence: 6-hourly, night window 22:00-08:00 local
+- Expires: 2027-01-13
+- Weekly SteadyClick auto-enhance: paused while v3 runs
+
+GUARDRAILS VERIFIED:
+- Sensitive-data audit gate: clean (no secrets/PII in src/tests/docs)
+- Headless only: all tests use fakes/offscreen, no GUI launches
+- One task per run
+- Conventional commit (no PII/secrets in message)
+- Clean tree preflight, pushed origin main (no force-push)
+- Hard caps unchanged (interval 50-5000 ms, loops=1000, etc.)
+
+TEST RESULTS:
+- pytest -q: 271 passed, 0 failed
+- ruff check: all checks passed
+- ruff format --check: all checks passed
+
+NO COMMIT HASH (outside night window, ending silently)
+
+NEXT RUN (inside 22:00-08:00 or on/after 2027-01-10):
+- Will trigger finish protocol:
+  * final learnings summary
+  * final zip from HEAD
+  * GitHub release (draft -> upload -> publish, SHA-256 in notes)
+  * verify assets
+  * delete this automation
+  * resume paused weekly 'SteadyClick auto-enhance' automation
+  * start no new task past 08:00 local
