@@ -437,3 +437,11 @@ generalises.
 - Lesson: when changing config defaults, distinguish "key missing" (keep
   safe defaults) from "key explicitly set to empty" (respect user intent);
   tests should lock both cases.
+
+
+
+## 2026-12-16 06:07 - v3: queue complete (1.22.0)
+
+- All v3 queue items complete: image masking refinements (1.21.0, commit=323c94f) and recording Phase A polish (1.22.0, commit=27175a8) shipped
+- Queue empty after item 2; per finish protocol condition, next run will trigger finish protocol (or first run on/after 2027-01-10 triggers it)
+- Lesson: when v3 queue completes, log queue completion in learnings; the finish protocol (final zip + release + automation delete + weekly resume) activates on the next qualifying run. No new tasks past 08:00 local.
