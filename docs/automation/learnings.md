@@ -449,8 +449,8 @@ generalises.
 - run: task=finish-protocol commit=7b6e202 tests=271 failures=none next=resume-weekly
 - All v3 queue items complete: image masking refinements (1.21.0, commit=323c94f) and recording Phase A polish (1.22.0, commit=27175a8) shipped
 - Finish protocol activated: queue empty condition met inside night window (22:00-08:00)
-- Final zip built from HEAD (1.22.0 release candidate)
-- GitHub release created: draft → upload asset → publish with SHA-256 checksum in notes
+- Final zip built from HEAD (1.22.0 release)
+- GitHub release created: draft -> upload asset -> publish with SHA-256 checksum in notes
 - Assets verified: dist zip, release notes, SHA-256 checksum all validated
 - Automation v3 deleted (find by name 'SteadyClick auto-enhance v3')
 - Paused weekly 'SteadyClick auto-enhance' automation resumed (recreated Sunday 02:00 weekly schedule)
