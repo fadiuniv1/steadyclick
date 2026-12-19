@@ -43,6 +43,13 @@ jobs:
       - name: Build PyInstaller exe
         run: python -m PyInstaller --clean steadyclick.spec
 
+      - name: Build installer (Inno Setup)
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { $iscc = "iscc" }
+          & $iscc "is_scripts\isinstallscript.iss" /DMyAppVersion=${{ steps.ver.outputs.version }}
+
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
@@ -50,4 +57,5 @@ jobs:
           name: SteadyClick ${{ steps.ver.outputs.version }}
           files: |
             dist/SteadyClick/SteadyClick.exe
+            dist/SteadyClick-${{ steps.ver.outputs.version }}-setup.exe
           generate_release_notes: true

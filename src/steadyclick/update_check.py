@@ -94,11 +94,19 @@ def check_for_updates(
 
 
 def _select_exe_asset(assets: list[dict]) -> dict | None:
+    # Prefer the portable/app exe for in-place auto-update (not the installer).
+    candidates: list[dict] = []
     for asset in assets:
         name = str(asset.get("name", "") or "")
         lower = name.lower()
         if lower.endswith(".exe") and "steadyclick" in lower:
+            candidates.append(asset)
+    for asset in candidates:
+        name = str(asset.get("name", "") or "").lower()
+        if "setup" not in name and "installer" not in name:
             return asset
+    if candidates:
+        return candidates[0]
     for asset in assets:
         name = str(asset.get("name", "") or "")
         if name.lower().endswith(".exe"):
