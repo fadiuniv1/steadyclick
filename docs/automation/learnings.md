@@ -463,3 +463,10 @@ generalises.
 - Preflight failed: working tree not clean (`is_scripts/` untracked) and Python/SteadyClick processes may be running; did not kill any process. No task started.
 - Lesson: manual/manual-session artifacts left untracked can block unattended preflight; keep repo clean or add intentional ignores before scheduled runs.
 - Concrete automation improvement: preflight should report the exact dirty paths and distinguish "untracked local artifact" vs "tracked drift" in the skip entry (still no auto-delete/auto-kill).
+
+
+## 2026-12-20 00:08 - v3: finish protocol (queue complete)
+- run: task=finish-protocol commit=5f4d978 tests=271 failures=none next=weekly-automation
+- Final v3 closeout: queue was already complete; preflight passed (clean tree, tests/ruff green, HEAD pushed, no SteadyClick running). Built source zip from HEAD and attached it to v1.22.5 release with SHA-256 in notes; verified release assets (setup exe, portable exe, source zip).
+- Lesson: finish protocol needs a clear path when the target release already exists for HEAD (attach/verify instead of creating a duplicate release) and should exclude bulky local release artifacts from source zips.
+- Concrete automation improvement: add an explicit "existing release for HEAD" branch in the finish protocol (edit/upload/verify) and a zip-exclude list (`release/`, `dist/`, `build/`, caches) to prevent oversized artifacts.
