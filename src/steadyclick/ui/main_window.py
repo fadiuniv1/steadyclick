@@ -1410,14 +1410,18 @@ class MainWindow(QMainWindow):
         )
 
     def _on_check_updates(self) -> None:
-        """Check GitHub for a newer version and offer to open the release page."""
+        """Check GitHub for a newer version and offer to install/open it."""
+        import sys
+
         from PySide6.QtCore import QUrl
         from PySide6.QtGui import QDesktopServices
+        from PySide6.QtWidgets import QApplication
 
-        from steadyclick.update_check import check_for_updates
+        from steadyclick.update_check import apply_update, check_for_updates
 
         self.update_button.setEnabled(False)
         self.update_button.setText("Checking...")
+        QApplication.processEvents()
         try:
             result = check_for_updates()
         except Exception as exc:
@@ -1439,20 +1443,82 @@ class MainWindow(QMainWindow):
             )
             return
 
-        latest_version, release_url, _assets = result
-        reply = QMessageBox.question(
-            self,
-            "Update available",
-            (
+        latest_version, release_url, assets = result
+        can_auto_update = bool(getattr(sys, "frozen", False))
+        if can_auto_update:
+            prompt = (
                 f"A newer version is available: {latest_version}\n\n"
                 f"Current version: {__version__}\n\n"
+                "Download and install the update now? SteadyClick will restart after updating."
+            )
+            yes_label = "Update now"
+        else:
+            prompt = (
+                f"A newer version is available: {latest_version}\n\n"
+                f"Current version: {__version__}\n\n"
+                "Auto-update is available in the packaged app.\n"
                 "Open the release page to download it?"
-            ),
-            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
-            QMessageBox.StandardButton.Yes,
-        )
-        if reply == QMessageBox.StandardButton.Yes:
+            )
+            yes_label = "Open release page"
+
+        box = QMessageBox(self)
+        box.setIcon(QMessageBox.Icon.Information)
+        box.setWindowTitle("Update available")
+        box.setText(prompt)
+        install_btn = box.addButton(yes_label, QMessageBox.ButtonRole.AcceptRole)
+        box.addButton("Later", QMessageBox.ButtonRole.RejectRole)
+        box.setDefaultButton(install_btn)
+        box.exec()
+        if box.clickedButton() is not install_btn:
+            return
+
+        if not can_auto_update:
             QDesktopServices.openUrl(QUrl(release_url))
+            return
+
+        self.update_button.setEnabled(False)
+        self.update_button.setText("Updating...")
+        QApplication.processEvents()
+        ok = False
+        err: Exception | None = None
+        try:
+            ok = apply_update(latest_version, release_url, assets)
+        except Exception as exc:
+            err = exc
+        if not ok:
+            self.update_button.setEnabled(True)
+            self.update_button.setText("Check for updates")
+            detail = f"\n\n{err}" if err else ""
+            QMessageBox.warning(
+                self,
+                "Update failed",
+                "Could not download/install the update automatically."
+                f"{detail}\n\nYou can download it from the release page instead.",
+            )
+            QDesktopServices.openUrl(QUrl(release_url))
+            return
+
+        QMessageBox.information(
+            self,
+            "Update installed",
+            f"SteadyClick {latest_version} was downloaded. The app will restart now.",
+        )
+        # Restart the updated executable.
+        try:
+            import os
+            import subprocess
+
+            subprocess.Popen([sys.executable], cwd=os.path.dirname(sys.executable))
+        except Exception as exc:
+            QMessageBox.warning(
+                self,
+                "Restart required",
+                f"Update installed, but restart failed: {exc}\n\nPlease close and reopen SteadyClick.",
+            )
+            return
+        from PySide6.QtWidgets import QApplication as _QApp
+
+        _QApp.quit()
 
     def _on_find_image_pick(self) -> None:
         from PySide6.QtWidgets import QFileDialog
