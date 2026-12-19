@@ -1,0 +1,170 @@
+"""GitHub auto-update checker for SteadyClick.
+
+Checks GitHub releases for a newer version. Designed for the packaged/frozen
+app; safe to import in source/dev runs (network errors are swallowed).
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import sys
+import tempfile
+import urllib.request
+from pathlib import Path
+
+GITHUB_REPO = "fadiuniv1/steadyclick"
+UPDATE_TIMEOUT = 15  # seconds
+UPDATE_MARKER = ".update_marker"
+
+
+def _version_tuple(value: str) -> tuple[int, ...]:
+    parts: list[int] = []
+    for chunk in value.strip().lstrip("v").split("."):
+        digits = ""
+        for ch in chunk:
+            if ch.isdigit():
+                digits += ch
+            else:
+                break
+        if digits:
+            parts.append(int(digits))
+    return tuple(parts) or (0,)
+
+
+def _program_files_dir() -> str:
+    return os.environ.get("PROGRAMFILES") or os.environ.get("PROGRAMFILES(X86)") or ""
+
+
+def is_installed_version() -> bool:
+    """True when running as a frozen exe installed under Program Files."""
+    program_files = _program_files_dir()
+    exe = str(getattr(sys, "executable", "") or "")
+    return bool(
+        getattr(sys, "frozen", False)
+        and program_files
+        and exe.lower().startswith(program_files.lower())
+        and "steadyclick" in exe.lower()
+    )
+
+
+def _current_version() -> str:
+    try:
+        from steadyclick import __version__
+
+        return str(__version__)
+    except Exception:
+        return "0"
+
+
+def _app_dir() -> Path:
+    if getattr(sys, "frozen", False):
+        return Path(sys.executable).resolve().parent
+    return Path(__file__).resolve().parent
+
+
+def check_for_updates(
+    *, repo: str = GITHUB_REPO, current_version: str | None = None, timeout: int = UPDATE_TIMEOUT
+) -> tuple[str, str, list[dict]] | None:
+    """Return (latest_version, release_url, assets) when a newer release exists."""
+    try:
+        url = f"https://api.github.com/repos/{repo}/releases/latest"
+        req = urllib.request.Request(url)
+        req.add_header("User-Agent", "SteadyClick-Update/1.0")
+        req.add_header("Accept", "application/vnd.github+json")
+        with urllib.request.urlopen(req, timeout=timeout) as response:
+            if getattr(response, "status", 200) != 200:
+                return None
+            data = json.loads(response.read().decode("utf-8"))
+        latest_tag = str(data.get("tag_name", "") or "")
+        if not latest_tag:
+            return None
+        latest_version = latest_tag.lstrip("v")
+        current = (current_version or _current_version()).lstrip("v")
+        if _version_tuple(latest_version) <= _version_tuple(current):
+            return None
+        release_url = str(data.get("html_url", "") or "")
+        assets = data.get("assets", []) or []
+        if not isinstance(assets, list):
+            assets = []
+        return latest_version, release_url, assets
+    except Exception:
+        return None
+
+
+def _select_exe_asset(assets: list[dict]) -> dict | None:
+    for asset in assets:
+        name = str(asset.get("name", "") or "")
+        lower = name.lower()
+        if lower.endswith(".exe") and "steadyclick" in lower:
+            return asset
+    for asset in assets:
+        name = str(asset.get("name", "") or "")
+        if name.lower().endswith(".exe"):
+            return asset
+    return None
+
+
+def apply_update(latest_version: str, _release_url: str, assets: list[dict]) -> bool:
+    """Download the release exe and replace the current frozen executable."""
+    if not getattr(sys, "frozen", False):
+        return False
+
+    exe_dir = _app_dir()
+    old_exe = Path(sys.executable).resolve()
+    backup_exe = old_exe.with_suffix(old_exe.suffix + ".bak")
+    marker_path = exe_dir / UPDATE_MARKER
+
+    exe_asset = _select_exe_asset(assets)
+    if not exe_asset:
+        return False
+    download_url = str(exe_asset.get("browser_download_url", "") or "")
+    if not download_url:
+        return False
+
+    tmp_path = Path(tempfile.gettempdir()) / f"SteadyClick_{latest_version}.exe"
+    try:
+        req = urllib.request.Request(download_url)
+        req.add_header("User-Agent", "SteadyClick-Update/1.0")
+        with (
+            urllib.request.urlopen(req, timeout=UPDATE_TIMEOUT) as response,
+            tmp_path.open("wb") as fh,
+        ):
+            shutil.copyfileobj(response, fh)
+
+        if old_exe.exists():
+            if backup_exe.exists():
+                backup_exe.unlink()
+            old_exe.replace(backup_exe)
+        shutil.move(str(tmp_path), str(old_exe))
+        marker_path.write_text(f"updated_to_{latest_version}", encoding="utf-8")
+        return True
+    except Exception:
+        import contextlib
+
+        with contextlib.suppress(Exception):
+            if tmp_path.exists():
+                tmp_path.unlink()
+        if backup_exe.exists() and not old_exe.exists():
+            with contextlib.suppress(Exception):
+                backup_exe.replace(old_exe)
+        return False
+
+
+def handle_update_marker() -> str | None:
+    """Consume the update marker left by a previous update, if present."""
+    marker_path = _app_dir() / UPDATE_MARKER
+    if not marker_path.exists():
+        return None
+    content = ""
+    import contextlib
+
+    with contextlib.suppress(Exception):
+        content = marker_path.read_text(encoding="utf-8").strip()
+    with contextlib.suppress(Exception):
+        marker_path.unlink()
+    prefix = "updated_to_"
+    if content.startswith(prefix):
+        return content[len(prefix) :]
+    return content or None

@@ -8,6 +8,7 @@ import sys
 import time
 
 from steadyclick import __version__
+from steadyclick.update_check import handle_update_marker
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -169,6 +170,8 @@ def run_cli(args: argparse.Namespace) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
+    # Handle update marker from a previous self-update (safe no-op in source runs).
+    handle_update_marker()
     args = build_parser().parse_args(argv)
     if args.cli:
         return run_cli(args)

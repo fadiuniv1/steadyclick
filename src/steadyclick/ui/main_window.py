@@ -264,13 +264,24 @@ class MainWindow(QMainWindow):
         self.settings_button.clicked.connect(self.settings_requested.emit)
         self.about_button = QPushButton("About", self, objectName="aboutButton")
         self.about_button.clicked.connect(self.show_about)
+        self.update_button = QPushButton("Check for updates", self, objectName="updateButton")
+        self.update_button.setToolTip("Check GitHub for a newer SteadyClick version")
+        self.update_button.clicked.connect(self._on_check_updates)
         self.quit_button = QPushButton("Quit", self, objectName="quitButton")
         self.quit_button.clicked.connect(self.quit_requested.emit)
         footer.addWidget(self.settings_button)
         footer.addWidget(self.about_button)
+        footer.addWidget(self.update_button)
         footer.addStretch(1)
         footer.addWidget(self.quit_button)
         root.addWidget(footer_box)
+
+        hint = QLabel(
+            "F6 start/stop · F12 emergency stop · Ctrl+Shift+Q quit", self, objectName="sectionHint"
+        )
+        hint.setWordWrap(True)
+        hint.setContentsMargins(16, 0, 16, 10)
+        root.addWidget(hint)
 
         self.setCentralWidget(root_widget)
         self._apply_spin_accessible_names()
@@ -446,7 +457,7 @@ class MainWindow(QMainWindow):
             ("Last stop", "lastStopStat"),
         ):
             box = QVBoxLayout()
-            value = QLabel("—", self, objectName=name)
+            value = QLabel("0" if name == "clicksStat" else "—", self, objectName=name)
             cap = QLabel(caption, self, objectName="statCaption")
             box.addWidget(value)
             box.addWidget(cap)
@@ -522,6 +533,38 @@ class MainWindow(QMainWindow):
         hotkey_layout.addWidget(self.hotkey_summary, 1)
         hotkey_layout.addWidget(self.edit_hotkeys_button)
         section.add_widget(hotkey_row)
+
+        # Quick image finder (uses the same screen/template matching as macros).
+        img_row = QFrame(self, objectName="statCard")
+        img_layout = QVBoxLayout(img_row)
+        img_title = QLabel("Find image on screen", self, objectName="sectionLabel")
+        img_hint = QLabel(
+            "Pick a template image, then test-find it in a screen region. Useful for verifying image-step matching.",
+            self,
+            objectName="sectionHint",
+        )
+        img_hint.setWordWrap(True)
+        img_btns = QHBoxLayout()
+        self.find_image_pick_button = QPushButton(
+            "Pick template image...", self, objectName="findImagePickButton"
+        )
+        self.find_image_pick_button.clicked.connect(self._on_find_image_pick)
+        self.find_image_test_button = QPushButton(
+            "Test find", self, objectName="findImageTestButton"
+        )
+        self.find_image_test_button.clicked.connect(self._on_find_image)
+        self.find_image_test_button.setEnabled(False)
+        img_btns.addWidget(self.find_image_pick_button)
+        img_btns.addWidget(self.find_image_test_button)
+        img_btns.addStretch(1)
+        self.find_image_status = QLabel("No template selected.", self, objectName="sectionHint")
+        self.find_image_status.setWordWrap(True)
+        self._find_image_template_path = None
+        img_layout.addWidget(img_title)
+        img_layout.addWidget(img_hint)
+        img_layout.addLayout(img_btns)
+        img_layout.addWidget(self.find_image_status)
+        section.add_widget(img_row)
 
         return section
 
@@ -688,7 +731,7 @@ class MainWindow(QMainWindow):
             self._pill.show_pill()
             dialog.set_recording_state(True)
             dialog.status_label.setText(
-                "Recording... typed characters are never recorded. F12 discards and stops."
+                "Recording... clicks and shortcuts are captured; typed text is ignored. Use Stop & review (the stop click is not recorded)."
             )
 
     def _finish_recording(self, discard: bool) -> None:
@@ -696,9 +739,12 @@ class MainWindow(QMainWindow):
             self.discard_recording()
             dialog = self._builder_dialog
             if dialog is not None:
-                dialog.status_label.setText("Recording discarded — nothing was kept.")
+                dialog.status_label.setText("Recording discarded - nothing was kept.")
             return
-        result = self._recorder.stop()
+        try:
+            result = self._recorder.stop(drop_trailing_click=True)
+        except TypeError:
+            result = self._recorder.stop()
         self._pill.hide_pill()
         dialog = self._builder_dialog
         if dialog is not None:
@@ -1316,8 +1362,8 @@ class MainWindow(QMainWindow):
         state_text = {
             ClickerState.STOPPED: "Stopped",
             ClickerState.RUNNING: "Running",
-            ClickerState.STOPPING: "Stopping…",
-            ClickerState.ERROR: "Stopped — error",
+            ClickerState.STOPPING: "Stopping...",
+            ClickerState.ERROR: "Stopped (error)",
         }[snap.state]
         self.status_pill.setText(state_text)
         self.status_pill.setProperty("clickerState", snap.state.value)
@@ -1327,7 +1373,7 @@ class MainWindow(QMainWindow):
         self.start_stop_button.setText("Stop clicking" if snap.is_running else "Start clicking")
         self.clicks_stat.setText(f"{snap.clicks_this_run:,}")
         seconds = snap.elapsed_ms / 1000.0
-        self.elapsed_stat.setText(f"{seconds:.1f} s" if snap.elapsed_ms else "—")
+        self.elapsed_stat.setText(f"{seconds:.1f} s" if snap.elapsed_ms else "0.0 s")
         self.last_stop_stat.setText(STOP_REASON_LABELS.get(snap.last_stop_reason, "—"))
 
         if snap.state is ClickerState.ERROR and snap.last_error:
@@ -1361,6 +1407,102 @@ class MainWindow(QMainWindow):
             "and check those apps' rules first. No data leaves your computer; "
             "there is no account and no telemetry.<br><br>"
             "Licensed under the MIT License.",
+        )
+
+    def _on_check_updates(self) -> None:
+        """Check GitHub for a newer version and offer to open the release page."""
+        from PySide6.QtCore import QUrl
+        from PySide6.QtGui import QDesktopServices
+
+        from steadyclick.update_check import check_for_updates
+
+        self.update_button.setEnabled(False)
+        self.update_button.setText("Checking...")
+        try:
+            result = check_for_updates()
+        except Exception as exc:
+            QMessageBox.warning(
+                self,
+                "Update check failed",
+                f"Could not check for updates right now.\n\n{exc}",
+            )
+            return
+        finally:
+            self.update_button.setEnabled(True)
+            self.update_button.setText("Check for updates")
+
+        if not result:
+            QMessageBox.information(
+                self,
+                "Up to date",
+                f"SteadyClick {__version__} is the latest version.",
+            )
+            return
+
+        latest_version, release_url, _assets = result
+        reply = QMessageBox.question(
+            self,
+            "Update available",
+            (
+                f"A newer version is available: {latest_version}\n\n"
+                f"Current version: {__version__}\n\n"
+                "Open the release page to download it?"
+            ),
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.Yes,
+        )
+        if reply == QMessageBox.StandardButton.Yes:
+            QDesktopServices.openUrl(QUrl(release_url))
+
+    def _on_find_image_pick(self) -> None:
+        from PySide6.QtWidgets import QFileDialog
+
+        path, _ = QFileDialog.getOpenFileName(
+            self,
+            "Select template image",
+            "",
+            "Images (*.png *.jpg *.jpeg *.bmp *.webp);;All files (*.*)",
+        )
+        if not path:
+            return
+        self._find_image_template_path = path
+        name = path.replace("\\", "/").split("/")[-1]
+        self.find_image_status.setText(f"Template: {name}")
+        self.find_image_test_button.setEnabled(True)
+
+    def _on_find_image(self) -> None:
+        path = getattr(self, "_find_image_template_path", None)
+        if not path:
+            QMessageBox.information(self, "Find image", "Pick a template image first.")
+            return
+        region = self._pick_region()
+        if region is None:
+            return
+        try:
+            from steadyclick.core.macro import load_image_frame, locate_template
+
+            template = load_image_frame(path)
+            frame = self.macro_runner.capture_region(region)
+            match = locate_template(frame, template, scales=(0.75, 1.0, 1.5), grayscale=True)
+        except Exception as exc:
+            QMessageBox.warning(self, "Find image failed", f"Could not search for image:\n{exc}")
+            return
+        if match is None:
+            self.find_image_status.setText("No match found in the selected region.")
+            QMessageBox.information(self, "Find image", "No match found in the selected region.")
+            return
+        scale = frame.pixel_scale or 1.0
+        gx = frame.origin_x + int(round(match.x / scale))
+        gy = frame.origin_y + int(round(match.y / scale))
+        gw = max(1, int(round(match.width / scale)))
+        gh = max(1, int(round(match.height / scale)))
+        self.find_image_status.setText(
+            f"Match: score={match.score:.2f} at ({gx}, {gy}) size {gw}x{gh} (scale {match.scale:.2f})"
+        )
+        QMessageBox.information(
+            self,
+            "Image found",
+            f"Match found.\n\nScore: {match.score:.2f}\nPosition: ({gx}, {gy})\nSize: {gw}x{gh}\nScale: {match.scale:.2f}",
         )
 
     def closeEvent(self, event: QCloseEvent) -> None:  # noqa: N802 - Qt override

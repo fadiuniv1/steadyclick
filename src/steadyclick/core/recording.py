@@ -255,12 +255,22 @@ class Recorder:
             listener.start()
         return True
 
-    def stop(self) -> RecordingResult:
-        result = convert_events(list(self._events), max_steps=self._max_events)
+    def stop(self, *, drop_trailing_click: bool = False) -> RecordingResult:
+        # Stop accepting events before snapshotting to avoid capturing the stop click.
+        self._recording = False
+        events = list(self._events)
+        result = convert_events(events, max_steps=self._max_events)
         self._stop_listeners()
         self._events.clear()
+        steps = list(result.steps)
+        # The UI "Stop & review" click can be captured as the final macro click.
+        # Drop a trailing click (and its preceding delay) when present.
+        if drop_trailing_click and steps and isinstance(steps[-1], ClickStep):
+            steps.pop()
+            if steps and isinstance(steps[-1], DelayStep):
+                steps.pop()
         return RecordingResult(
-            steps=result.steps,
+            steps=tuple(steps),
             skipped_char_events=result.skipped_char_events,
             dropped_events=result.dropped_events,
             skipped_excluded=self.skipped_excluded,
@@ -358,10 +368,40 @@ class Recorder:
                 return (_SPECIAL_NAMES[lowered], False)
             if len(lowered) == 2 and lowered[0] == "f" and lowered[1].isdigit():
                 return (lowered.upper(), False)
+            if lowered.startswith("f") and lowered[1:].isdigit():
+                return (lowered.upper(), False)
             return (name.title(), False)
         char = getattr(key, "char", None)
         if isinstance(char, str) and char:
+            # On Windows, Ctrl+<letter> arrives as a control char (\x01..\x1a).
+            # Treat those as command combos (recordable), not typed text.
+            if self._pressed_modifiers:
+                o = ord(char)
+                if 1 <= o <= 26:
+                    return (chr(ord("A") + o - 1), False)
+                if o < 32 or o == 127:
+                    vk = getattr(key, "vk", None)
+                    if isinstance(vk, int) and 65 <= vk <= 90:
+                        return (chr(vk), False)
+                    return (f"Vk{o}", False)
+                # Printable char while Shift is held (e.g. "A", "!") is typed text.
+                only_shift = bool(self._pressed_modifiers) and self._pressed_modifiers.issubset(
+                    {"<shift>"}
+                )
+                if only_shift:
+                    return (char, True)
+                # AltGr/other combos producing printable chars: keep as command.
+                return (char, False)
             return (char, True)
+        # Fallback for key codes without char/name (rare layouts).
+        vk = getattr(key, "vk", None)
+        if isinstance(vk, int):
+            if 65 <= vk <= 90:
+                return (chr(vk), False)
+            if 48 <= vk <= 57:
+                return (chr(vk), False)
+            if 112 <= vk <= 135:
+                return (f"F{vk - 111}", False)
         return None
 
     def _with_modifiers(self, spec: str) -> str:

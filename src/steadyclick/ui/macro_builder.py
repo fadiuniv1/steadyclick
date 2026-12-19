@@ -429,10 +429,13 @@ class MacroBuilderDialog(QDialog):
         self.add_section_button.clicked.connect(self._add_section_step)
         self.add_chord_button = self._small_button("🔗 Chord", "builderAddChord")
         self.add_chord_button.clicked.connect(lambda: self._gallery_add(ChordStep()))
+        self.add_image_button = self._small_button("🖼 Find image", "builderAddImage")
+        self.add_image_button.setToolTip("Find a template image on screen, then click it")
+        self.add_image_button.clicked.connect(lambda: self._gallery_add(ImageMatchStep()))
         gallery = [
             (self.add_click_button, self.add_fixed_button, self.add_find_button),
             (self.add_delay_button, self.add_key_button, self.add_move_button),
-            (self.add_section_button, self.add_chord_button),
+            (self.add_section_button, self.add_chord_button, self.add_image_button),
         ]
         for row in gallery:
             grow = QHBoxLayout()
@@ -455,9 +458,17 @@ class MacroBuilderDialog(QDialog):
         self.template_repeat_fixed_button.clicked.connect(
             lambda: self._insert_template("repeat_fixed")
         )
+        self.template_find_image_button = self._small_button(
+            "Find image + click", "builderTplFindImage"
+        )
+        self.template_find_image_button.setToolTip(
+            "Insert an image-match step (pick a template in the Find tab after inserting)"
+        )
+        self.template_find_image_button.clicked.connect(lambda: self._insert_template("find_image"))
         template_row.addWidget(self.template_click3_button)
         template_row.addWidget(self.template_wait_find_button)
         template_row.addWidget(self.template_repeat_fixed_button)
+        template_row.addWidget(self.template_find_image_button)
         layout.addLayout(template_row)
 
         record_row = QHBoxLayout()
@@ -974,6 +985,8 @@ class MacroBuilderDialog(QDialog):
             self._insert_steps([DelayStep(500), FindColorStep()])
         elif kind == "repeat_fixed":
             self._insert_steps([ClickStep(x=0, y=0) for _ in range(10)])
+        elif kind == "find_image":
+            self._insert_steps([ImageMatchStep()])
 
     def _show_shortcuts_help(self) -> None:
         QMessageBox.information(
