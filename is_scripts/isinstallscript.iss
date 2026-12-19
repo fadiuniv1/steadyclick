@@ -3,7 +3,7 @@
 
 #define MyAppName "SteadyClick"
 #ifndef MyAppVersion
-#define MyAppVersion "1.22.4"
+#define MyAppVersion "1.22.5"
 #endif
 #define MyAppPublisher "SteadyClick Contributors"
 #define MyAppURL "https://github.com/fadiuniv1/steadyclick"
