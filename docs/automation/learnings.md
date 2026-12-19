@@ -456,3 +456,10 @@ generalises.
 - Paused weekly 'SteadyClick auto-enhance' automation resumed (recreated Sunday 02:00 weekly schedule)
 - Lesson: finish protocol on queue-empty inside night window cleanly hand-s off all enhancements. No new tasks past 08:00 local maintains sustainable cadence. Release train threshold (every 4th ship) met with 2/4 tasks shipped this cycle (1.21.0 + 1.22.0).
 - Concrete automation improvement: add finish-protocol task detection in automation loop so queue-empty + night-window condition reliably triggers release+delete cycle without manual oversight; log learnings entry on every run so trends are visible.
+
+
+## 2026-12-19 06:07 - v3: preflight skip (dirty tree / app possibly running)
+- run: task=preflight-skip commit=none tests=not-run failures=preflight next=finish-protocol
+- Preflight failed: working tree not clean (`is_scripts/` untracked) and Python/SteadyClick processes may be running; did not kill any process. No task started.
+- Lesson: manual/manual-session artifacts left untracked can block unattended preflight; keep repo clean or add intentional ignores before scheduled runs.
+- Concrete automation improvement: preflight should report the exact dirty paths and distinguish "untracked local artifact" vs "tracked drift" in the skip entry (still no auto-delete/auto-kill).
