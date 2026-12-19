@@ -3,7 +3,7 @@
 
 #define MyAppName "SteadyClick"
 #ifndef MyAppVersion
-#define MyAppVersion "1.22.3"
+#define MyAppVersion "1.22.4"
 #endif
 #define MyAppPublisher "SteadyClick Contributors"
 #define MyAppURL "https://github.com/fadiuniv1/steadyclick"
@@ -29,7 +29,9 @@ VersionInfoCompany={#MyAppPublisher}
 VersionInfoDescription={#MyAppName} installer
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
-PrivilegesRequired=admin
+; Per-user install: no admin prompt, auto-update can replace files, clean uninstall.
+PrivilegesRequired=lowest
+PrivilegesRequiredOverridesAllowed=dialog
 OutputDir=..\dist
 OutputBaseFilename=SteadyClick-{#MyAppVersion}-setup
 Compression=lzma2
