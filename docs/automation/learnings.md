@@ -470,3 +470,10 @@ generalises.
 - Final v3 closeout: queue was already complete; preflight passed (clean tree, tests/ruff green, HEAD pushed, no SteadyClick running). Built source zip from HEAD and attached it to v1.22.5 release with SHA-256 in notes; verified release assets (setup exe, portable exe, source zip).
 - Lesson: finish protocol needs a clear path when the target release already exists for HEAD (attach/verify instead of creating a duplicate release) and should exclude bulky local release artifacts from source zips.
 - Concrete automation improvement: add an explicit "existing release for HEAD" branch in the finish protocol (edit/upload/verify) and a zip-exclude list (`release/`, `dist/`, `build/`, caches) to prevent oversized artifacts.
+
+
+## 2026-12-20 02:01 - weekly: queue empty
+- run: task=queue-empty commit=28b2915 tests=271 failures=none next=none
+- Reviewed runbook queue and current code/docs: recording Phase A (core/UI/polish), key chords/hold (ChordStep), and macro organization (search/multi-select/sections/templates/favorites/folder modes) are already shipped. No clearly unfinished roadmap item remained without inventing scope.
+- Lesson: keep the runbook queue pruned as items ship; stale queue entries create ambiguity for unattended runs.
+- Concrete automation improvement: add a "shipped" marker/date next to each runbook queue item when completed so the weekly automation can deterministically detect queue exhaustion.
