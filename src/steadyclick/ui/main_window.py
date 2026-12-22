@@ -1516,9 +1516,7 @@ class MainWindow(QMainWindow):
                 f"Update installed, but restart failed: {exc}\n\nPlease close and reopen SteadyClick.",
             )
             return
-        from PySide6.QtWidgets import QApplication as _QApp
-
-        _QApp.quit()
+        QApplication.quit()
 
     def _on_find_image_pick(self) -> None:
         from PySide6.QtWidgets import QFileDialog
