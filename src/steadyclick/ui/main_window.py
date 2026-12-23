@@ -70,9 +70,11 @@ from steadyclick.platform.windows import (
 )
 from steadyclick.ui.click_feedback import ClickPulse
 from steadyclick.ui.collapsible import CollapsibleSection
-from steadyclick.ui.macro_builder import MacroBuilderDialog, step_icon
+from steadyclick.ui.duration_spin import DurationSpinBox
+from steadyclick.ui.macro_builder import MacroBuilderDialog
 from steadyclick.ui.recording_pill import RecordingPill
 from steadyclick.ui.region_picker import RegionPickerDialog
+from steadyclick.ui.theme import resolve_dark, theme_tokens
 
 MIN_WINDOW_WIDTH = 480
 MIN_WINDOW_HEIGHT = 420
@@ -276,12 +278,10 @@ class MainWindow(QMainWindow):
         footer.addWidget(self.quit_button)
         root.addWidget(footer_box)
 
-        hint = QLabel(
-            "F6 start/stop · F12 emergency stop · Ctrl+Shift+Q quit", self, objectName="sectionHint"
-        )
-        hint.setWordWrap(True)
-        hint.setContentsMargins(16, 0, 16, 10)
-        root.addWidget(hint)
+        self.footer_hint = QLabel("", self, objectName="sectionHint")
+        self.footer_hint.setWordWrap(True)
+        self.footer_hint.setContentsMargins(16, 0, 16, 10)
+        root.addWidget(self.footer_hint)
 
         self.setCentralWidget(root_widget)
         self._apply_spin_accessible_names()
@@ -290,7 +290,7 @@ class MainWindow(QMainWindow):
         labels = {
             "intervalSpin": "Click interval in milliseconds",
             "patternEndSpin": "Pattern ending interval in milliseconds",
-            "durationSpin": "Stop after seconds",
+            "durationSpin": "Stop after duration (ms, s, or min)",
             "clicksSpin": "Stop after clicks",
             "jitterSpin": "Timing variation in milliseconds",
             "macroLoopsSpin": "Macro repeat count",
@@ -420,11 +420,12 @@ class MainWindow(QMainWindow):
 
         dur_row = QHBoxLayout()
         self.duration_check = QCheckBox("Stop after", self, objectName="durationCheck")
-        self.duration_spin = QSpinBox(self, objectName="durationSpin")
-        self.duration_spin.setRange(1, 3600)
+        self.duration_spin = DurationSpinBox("s", self)
+        self.duration_spin.setObjectName("durationSpin")
+        self.duration_spin.setAccessibleName("Stop after duration (ms, s, or min)")
+        self.duration_spin.setRange(1_000, 3_600_000)
         self.duration_spin.setMinimumHeight(36)
-        self.duration_spin.setMinimumWidth(110)
-        self.duration_spin.setSuffix(" sec")
+        self.duration_spin.setMinimumWidth(120)
         self.duration_check.toggled.connect(self._on_limits_edited)
         self.duration_spin.valueChanged.connect(self._on_limits_edited)
         dur_row.addWidget(self.duration_check)
@@ -471,13 +472,9 @@ class MainWindow(QMainWindow):
         self.advanced_section = CollapsibleSection("Advanced", expanded=False, parent=self)
         section = self.advanced_section
 
-        safety_note = QLabel(
-            "Only click in apps where automation is allowed. Test in a scratch "
-            "window first, and keep the emergency stop (F12) in reach.",
-            self,
-            objectName="sectionHint",
-        )
+        safety_note = QLabel("", self, objectName="sectionHint")
         safety_note.setWordWrap(True)
+        self.safety_note = safety_note
         section.add_widget(safety_note)
 
         # Focus guard + jitter (moved out of the old safety group).
@@ -672,8 +669,13 @@ class MainWindow(QMainWindow):
         profile_row.addWidget(self.macro_delete_button)
         layout.addLayout(profile_row)
 
-        self.macro_status_label = QLabel("", self, objectName="sectionHint")
+        self.macro_status_label = QLabel("", self, objectName="macroStatus")
         self.macro_status_label.setWordWrap(True)
+        self.macro_status_label.setAccessibleName("Macro status")
+        self.macro_status_label.setAccessibleDescription(
+            "Current macro run state, progress, and the last stop reason."
+        )
+        self.macro_status_label.setProperty("macroState", "idle")
         layout.addWidget(self.macro_status_label)
 
         library_title = QLabel("Saved macros", self, objectName="sectionLabel")
@@ -707,7 +709,7 @@ class MainWindow(QMainWindow):
         self._macro_refresh_profiles()
         self._refresh_macro_library()
         if self.macro_store.load_errors:
-            self.macro_status_label.setText(" ".join(self.macro_store.load_errors))
+            self._show_macro_message(" ".join(self.macro_store.load_errors), "error")
         return panel
 
     def _set_macro_steps(self, steps) -> None:
@@ -818,7 +820,7 @@ class MainWindow(QMainWindow):
     def _macro_refresh_list(self, select_row: int | None = None) -> None:
         self.macro_step_list.clear()
         for step in self._macro_steps:
-            item = QListWidgetItem(f"{step_icon(step)}  {step.describe()}")
+            item = QListWidgetItem(step.describe())
             item.setData(Qt.ItemDataRole.UserRole, step)
             self.macro_step_list.addItem(item)
         if select_row is not None and 0 <= select_row < len(self._macro_steps):
@@ -887,10 +889,10 @@ class MainWindow(QMainWindow):
         try:
             self.macro_folder_combo.clear()
             self.macro_folder_combo.addItem("All macros", "all")
-            self.macro_folder_combo.addItem("★ Favorites", "favorites")
+            self.macro_folder_combo.addItem("Favorites", "favorites")
             self.macro_folder_combo.addItem("Recent", "recent")
             for folder in self.macro_store.list_folders():
-                self.macro_folder_combo.addItem(f"📁 {folder}", folder)
+                self.macro_folder_combo.addItem(folder, folder)
             index = self.macro_folder_combo.findData(current) if current else -1
             self.macro_folder_combo.setCurrentIndex(index if index >= 0 else 0)
         finally:
@@ -935,32 +937,43 @@ class MainWindow(QMainWindow):
             title_row = QHBoxLayout()
             title = QLabel(name, card, objectName="sectionLabel")
             title.setWordWrap(True)
-            star = QPushButton("★" if meta.favorite else "☆", card)
-            star.setFixedSize(28, 28)
+            star = QPushButton("Favorite", card)
+            star.setMinimumHeight(28)
+            star.setCheckable(True)
+            star.setChecked(meta.favorite)
             star.setAccessibleName(f"Favorite {name}")
-            star.setToolTip("Toggle favorite" if not meta.favorite else "Remove favorite")
-            star.setAccessibleName(f"Favorite {name}")
+            star.setAccessibleDescription(
+                "Checked: shown in Favorites" if meta.favorite else "Not in Favorites"
+            )
+            star.setToolTip(
+                f"Remove {name} from Favorites" if meta.favorite else f"Show {name} in Favorites"
+            )
             star.clicked.connect(lambda _checked=False, n=name: self._macro_toggle_favorite(n))
             title_row.addWidget(title, 1)
             title_row.addWidget(star)
             detail_text = f"{len(macro.steps)} steps · loops ×{macro.loops}"
             if meta.folder:
-                detail_text += f" · 📁 {meta.folder}"
+                detail_text += f" · {meta.folder}"
             detail = QLabel(detail_text, card, objectName="sectionHint")
             card_layout.addLayout(title_row)
             card_layout.addWidget(detail)
             btn_row = QHBoxLayout()
             load_btn = QPushButton("Load", card)
             load_btn.setMinimumHeight(28)
+            load_btn.setAccessibleName(f"Load {name}")
+            load_btn.setToolTip(f"Load {name} into the step editor")
             load_btn.clicked.connect(lambda _checked=False, n=name: self._macro_load_named(n))
             folder_btn = QPushButton("Folder…", card)
             folder_btn.setMinimumHeight(28)
             folder_btn.setAccessibleName(f"Set folder for {name}")
+            folder_btn.setToolTip(f"Choose a folder for {name}")
             folder_btn.clicked.connect(
                 lambda _checked=False, n=name: self._macro_set_card_folder(n)
             )
             delete_btn = QPushButton("Delete", card)
             delete_btn.setMinimumHeight(28)
+            delete_btn.setAccessibleName(f"Delete {name}")
+            delete_btn.setToolTip(f"Delete saved profile {name}")
             delete_btn.clicked.connect(lambda _checked=False, n=name: self._macro_delete_named(n))
             btn_row.addWidget(load_btn)
             btn_row.addWidget(folder_btn)
@@ -995,16 +1008,16 @@ class MainWindow(QMainWindow):
     def _macro_save_profile(self) -> None:
         name = self.macro_name_edit.text().strip()
         if not name:
-            self.macro_status_label.setText("Give the macro a name to save it as a profile.")
+            self._show_macro_message("Give the macro a name to save it as a profile.", "error")
             return
         if not self._macro_steps:
-            self.macro_status_label.setText("Add at least one step before saving.")
+            self._show_macro_message("Add at least one step before saving.", "error")
             return
         macro = Macro(name, steps=tuple(self._macro_steps), loops=self.macro_loops_spin.value())
         self.macro_store.save(macro)
         self._macro_refresh_profiles(select_name=name)
         self._refresh_macro_library()
-        self.macro_status_label.setText(f"Saved profile '{name}'.")
+        self._show_macro_message(f"Saved profile '{name}'.")
 
     def _macro_load_profile(self, profile_name: str | None = None) -> None:
         name = profile_name or self.macro_profile_combo.currentText()
@@ -1012,24 +1025,22 @@ class MainWindow(QMainWindow):
         if macro is not None:
             self.macro_store.touch(name)
         if macro is None:
-            self.macro_status_label.setText("No profile selected to load.")
+            self._show_macro_message("No profile selected to load.", "error")
             return
         self._macro_steps = list(macro.steps)
         self.macro_loops_spin.setValue(macro.loops)
         self.macro_name_edit.setText(macro.name)
         self._macro_refresh_list()
-        self.macro_status_label.setText(
-            f"Loaded profile '{macro.name}'. Press Run macro to play it."
-        )
+        self._show_macro_message(f"Loaded profile '{macro.name}'. Press Run macro to play it.")
 
     def _macro_delete_profile(self, profile_name: str | None = None) -> None:
         name = profile_name or self.macro_profile_combo.currentText()
         if name and self.macro_store.delete(name):
             self._macro_refresh_profiles()
             self._refresh_macro_library()
-            self.macro_status_label.setText(f"Deleted profile '{name}'.")
+            self._show_macro_message(f"Deleted profile '{name}'.")
         else:
-            self.macro_status_label.setText("No profile selected to delete.")
+            self._show_macro_message("No profile selected to delete.", "error")
 
     def _pick_region(self) -> tuple[int, int, int, int] | None:
         dialog = RegionPickerDialog(parent=self)
@@ -1054,7 +1065,7 @@ class MainWindow(QMainWindow):
             self.macro_store.touch(run_name)
             self._refresh_macro_library()
         if not self._macro_steps:
-            self.macro_status_label.setText("Add at least one step first.")
+            self._show_macro_message("Add at least one step first.", "error")
             return
         macro = Macro(
             "Untitled macro",
@@ -1062,53 +1073,106 @@ class MainWindow(QMainWindow):
             loops=self.macro_loops_spin.value(),
         )
         if not self.macro_runner.start(macro, dry_run=dry_run):
-            self.macro_status_label.setText("Macro already running.")
+            self._show_macro_message("Macro already running.")
             return
         self._update_macro_status()
+
+    def _theme_tokens(self) -> dict[str, str]:
+        theme = str(getattr(self._base_config, "theme", "system"))
+        return theme_tokens(resolve_dark(theme), contrast=theme == "contrast")
 
     def _highlight_running_row(self, index: int) -> None:
         """Background-highlight the executing row without stealing selection."""
         if getattr(self, "_highlighted_row", -1) == index:
             return
         self._highlighted_row = index
+        brush = QBrush(QColor(self._theme_tokens()["row_running_bg"]))
         for row in range(self.macro_step_list.count()):
             item = self.macro_step_list.item(row)
             if row == index:
-                item.setBackground(QBrush(QColor("#D9F0E9")))
+                item.setBackground(brush)
             else:
                 item.setBackground(QBrush())
+
+    def request_macro_run(self) -> None:
+        """GUI-thread entry point used by the global Run-macro hotkey."""
+        if self.macro_runner.snapshot().is_running:
+            return
+        self._on_macro_run()
+
+    def request_macro_stop(self) -> None:
+        """GUI-thread entry point; stopping an idle macro is a no-op."""
+        if not self.macro_runner.snapshot().is_running:
+            return
+        self._on_macro_stop()
+
+    def request_panic_cleanup(self) -> None:
+        self.discard_recording()
+        self._update_macro_status()
 
     def _on_macro_stop(self) -> None:
         self.macro_runner.stop()
         self._update_macro_status()
+
+    def _set_macro_status(self, text: str | None, state: str) -> None:
+        label = self.macro_status_label
+        if label.property("macroState") != state:
+            label.setProperty("macroState", state)
+            style = label.style()
+            style.unpolish(label)
+            style.polish(label)
+            label.update()
+        if text is not None and label.text() != text:
+            label.setText(text)
+
+    def _show_macro_message(self, text: str, state: str = "idle") -> None:
+        if hasattr(self, "macro_status_label"):
+            self._set_macro_status(text, state)
 
     def _update_macro_status(self) -> None:
         if not hasattr(self, "macro_status_label"):
             return
         snap = self.macro_runner.snapshot()
         running = snap.is_running
+        key = (
+            snap.state,
+            snap.dry_run,
+            snap.step_index,
+            snap.loops_done,
+            snap.steps_done,
+            snap.last_error,
+            snap.last_stop_reason,
+            len(self._macro_steps),
+        )
+        if getattr(self, "_macro_status_key", None) == key:
+            return
+        self._macro_status_key = key
         self.macro_run_button.setEnabled(not running)
         self.macro_dry_run_button.setEnabled(not running)
         self.macro_stop_button.setEnabled(running)
         if running:
             self._highlight_running_row(snap.step_index)
-        elif getattr(self, "_highlighted_row", -1) >= 0:
-            self._highlight_running_row(-1)
-        if running:
             total = max(1, len(self._macro_steps))
             index = min(snap.step_index + 1, total)
             mode = "Dry run" if snap.dry_run else "Running"
-            self.macro_status_label.setText(
+            self._set_macro_status(
                 f"{mode}: step {index} of {total}, "
-                f"loop {snap.loops_done + 1}, {snap.steps_done} steps done."
+                f"loop {snap.loops_done + 1}, {snap.steps_done} steps done.",
+                "dry_run" if snap.dry_run else "running",
             )
-        elif snap.state.value == "error":
-            self.macro_status_label.setText(f"Macro stopped: {snap.last_error}")
+            return
+        if getattr(self, "_highlighted_row", -1) >= 0:
+            self._highlight_running_row(-1)
+        if snap.state.value == "error":
+            self._set_macro_status(f"Macro stopped: {snap.last_error}", "error")
         elif snap.steps_done:
-            self.macro_status_label.setText(
+            self._set_macro_status(
                 f"Macro finished: {snap.steps_done} steps "
-                f"({STOP_REASON_LABELS.get(snap.last_stop_reason, '')})."
+                f"({STOP_REASON_LABELS.get(snap.last_stop_reason, '')}).",
+                "idle",
             )
+        else:
+            self._set_macro_status(None, "idle")
 
     # -- config <-> widgets ---------------------------------------------------------
     def set_config(self, config: AppConfig) -> None:
@@ -1127,9 +1191,11 @@ class MainWindow(QMainWindow):
             }[config.button]
             target.setChecked(True)
             self.duration_check.setChecked(config.max_duration_ms is not None)
-            self.duration_spin.setValue(max(1, (config.max_duration_ms or 60_000) // 1000))
+            self.duration_spin.setValue(config.max_duration_ms or 60_000)
+            self.duration_spin.setEnabled(config.max_duration_ms is not None)
             self.clicks_check.setChecked(config.max_clicks is not None)
             self.clicks_spin.setValue(config.max_clicks or 1000)
+            self.clicks_spin.setEnabled(config.max_clicks is not None)
             self.focus_check.setChecked(config.stop_when_unfocused)
             self.jitter_spin.setValue(config.jitter_ms)
             self._set_combo_data(self.click_mode_combo, config.mode)
@@ -1138,6 +1204,12 @@ class MainWindow(QMainWindow):
             self.pattern_end_spin.setEnabled(config.pattern in ("ramp_up", "ramp_down"))
         finally:
             self._syncing = False
+        if hasattr(self, "macro_step_list"):
+            snap = self.macro_runner.snapshot()
+            target = snap.step_index if snap.is_running else -1
+            if getattr(self, "_highlighted_row", -1) >= 0 or target >= 0:
+                self._highlighted_row = -2  # force repaint with the new theme tokens
+                self._highlight_running_row(target)
         self._update_hotkey_summary(config.hotkeys)
         if hasattr(self, "click_pulse"):
             self.click_pulse.configure(config.click_feedback, config.reduce_motion)
@@ -1152,7 +1224,7 @@ class MainWindow(QMainWindow):
             interval_ms=self.interval_spin.value(),
             button=button,
             max_duration_ms=(
-                self.duration_spin.value() * 1000 if self.duration_check.isChecked() else None
+                self.duration_spin.value() if self.duration_check.isChecked() else None
             ),
             max_clicks=(self.clicks_spin.value() if self.clicks_check.isChecked() else None),
             stop_when_unfocused=self.focus_check.isChecked(),
@@ -1193,9 +1265,25 @@ class MainWindow(QMainWindow):
 
     def _update_hotkey_summary(self, bindings) -> None:
         self.hotkey_summary.setText(
-            f"Hotkeys:  {bindings.toggle} start/stop  ·  {bindings.panic} stop now  ·  "
-            f"{bindings.slower} slower  ·  {bindings.faster} faster  ·  "
-            f"{bindings.reset} reset speed  ·  {bindings.quit} quit"
+            f"Hotkeys:  {bindings.toggle} start/stop  ·  "
+            f"{bindings.macro_run} run macro  ·  {bindings.macro_stop} stop macro  ·  "
+            f"{bindings.panic} stop now  ·  {bindings.slower} slower  ·  "
+            f"{bindings.faster} faster  ·  {bindings.reset} reset speed  ·  "
+            f"{bindings.quit} quit"
+        )
+        self.footer_hint.setText(
+            f"{bindings.toggle} start/stop  ·  {bindings.macro_run} run macro  ·  "
+            f"{bindings.macro_stop} stop macro  ·  {bindings.panic} emergency stop  ·  "
+            f"{bindings.quit} quit"
+        )
+        self.panic_button.setToolTip(
+            f"Emergency stop ({bindings.panic}). Halts clicking and macros, releases inputs."
+        )
+        self.macro_run_button.setToolTip(f"Run the current macro now ({bindings.macro_run})")
+        self.macro_stop_button.setToolTip(f"Stop the running macro ({bindings.macro_stop})")
+        self.safety_note.setText(
+            "Only click in apps where automation is allowed. Test in a scratch "
+            f"window first, and keep the emergency stop ({bindings.panic}) in reach."
         )
 
     def set_hotkey_bindings(self, bindings) -> None:
@@ -1294,7 +1382,7 @@ class MainWindow(QMainWindow):
             self.duration_check.setChecked(False)
         else:
             self.duration_check.setChecked(True)
-            self.duration_spin.setValue(10)
+            self.duration_spin.setValue(10_000)
             self.clicks_check.setChecked(False)
         if not self._clicker.start(self._clicker_config()):
             self._restore_trial_fields()

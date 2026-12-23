@@ -1,6 +1,11 @@
 from PySide6.QtGui import QFontDatabase
 
-from steadyclick.ui.theme import build_stylesheet, register_bundled_fonts
+from steadyclick.ui.theme import (
+    build_stylesheet,
+    register_bundled_fonts,
+    resolve_dark,
+    theme_tokens,
+)
 
 
 def test_stylesheet_default_scale_base_size():
@@ -35,6 +40,55 @@ def test_bundled_fonts_register(qapp):
     for font_id in range(loaded):
         families.extend(QFontDatabase.applicationFontFamilies(font_id))
     assert any("Atkinson" in fam for fam in families), families
+
+
+def test_theme_tokens_match_stylesheet_and_painting_tokens():
+    for dark in (False, True):
+        for contrast in (False, True):
+            tokens = theme_tokens(dark, contrast)
+            css = build_stylesheet(dark, contrast=contrast)
+            for key in (
+                "ink",
+                "canvas",
+                "paper",
+                "signal",
+                "signal_dark",
+                "danger",
+                "muted",
+                "line",
+                "field",
+                "running_bg",
+                "error_bg",
+                "disabled_bg",
+                "disabled_ink",
+                "pressed_bg",
+            ):
+                assert tokens[key] in css, (dark, contrast, key)
+            assert tokens["row_running_bg"] == tokens["running_bg"]
+            assert tokens["dry_run_bg"] == tokens["field"]
+
+
+def test_stylesheet_has_disabled_pressed_checked_and_macro_state_rules():
+    for dark in (False, True):
+        for contrast in (False, True):
+            tokens = theme_tokens(dark, contrast)
+            css = build_stylesheet(dark, contrast=contrast)
+            assert "QPushButton:pressed" in css
+            assert "QPushButton:checked" in css
+            assert "QPushButton:disabled" in css
+            for state in ("running", "dry_run", "error"):
+                assert f'QLabel#macroStatus[macroState="{state}"]' in css
+            assert f"background: {tokens['disabled_bg']}" in css
+            assert f"color: {tokens['disabled_ink']}" in css
+            assert f"background: {tokens['error_bg']}" in css
+
+
+def test_resolve_dark_theme_choices():
+    assert resolve_dark("dark") is True
+    assert resolve_dark("light") is False
+    assert resolve_dark("contrast") is False
+    assert resolve_dark("system", system_dark=True) is True
+    assert resolve_dark("system", system_dark=False) is False
 
 
 def test_font_family_system_omits_atkinson_first():

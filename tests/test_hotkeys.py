@@ -41,6 +41,20 @@ def test_default_bindings():
         "F9",
         "Ctrl+Shift+Q",
     )
+    assert (b.macro_run, b.macro_stop) == ("F10", "F11")
+
+
+def test_macro_hotkey_defaults_are_registered_and_collisions_rejected():
+    assert HotkeyBindings().to_pynput_spec()["<f10>"] == "macro_run"
+    assert HotkeyBindings().to_pynput_spec()["<f11>"] == "macro_stop"
+    with pytest.raises(ValueError):
+        HotkeyBindings(toggle="F10")
+    with pytest.raises(ValueError):
+        HotkeyBindings(macro_run="F6")
+    with pytest.raises(ValueError):
+        HotkeyBindings(macro_run="F11")
+    with pytest.raises(ValueError):
+        HotkeyBindings(macro_stop="F12")
 
 
 class FakeListener:
@@ -84,6 +98,8 @@ def test_manager_registers_all_and_unregisters():
             "faster": lambda: fired.append("faster"),
             "reset": lambda: fired.append("reset"),
             "quit": lambda: fired.append("quit"),
+            "macro_run": lambda: fired.append("macro_run"),
+            "macro_stop": lambda: fired.append("macro_stop"),
         },
         listener_factory=factory,
     )
@@ -91,7 +107,16 @@ def test_manager_registers_all_and_unregisters():
     assert errors == []
     listener = made["l"]
     assert listener.started
-    assert set(listener.spec) == {"<f6>", "<f12>", "<f7>", "<f8>", "<f9>", "<ctrl>+<shift>+q"}
+    assert set(listener.spec) == {
+        "<f6>",
+        "<f12>",
+        "<f7>",
+        "<f8>",
+        "<f9>",
+        "<f10>",
+        "<f11>",
+        "<ctrl>+<shift>+q",
+    }
     listener.callbacks["<f12>"]()
     assert fired == ["panic"]
     mgr.unregister_all()
@@ -195,3 +220,70 @@ def test_manager_rolls_back_on_registration_failure():
     errors = mgr.register()
     assert errors
     assert mgr.listener is None
+
+
+def test_hold_hotkey_rebind_replaces_listener():
+    hold, made, events = _hold_rig("F6")
+    assert hold.register() == []
+    old_listener = made["listener"]
+    assert hold.spec == "F6"
+    assert hold.rebind("f7") == []
+    assert old_listener.stopped
+    new_listener = made["listener"]
+    assert new_listener is not old_listener and new_listener.started
+    assert hold.spec == "F7"
+    new_listener.on_press(_FakeKey(name="f6"))  # old key no longer matches
+    new_listener.on_press(_FakeKey(name="f7"))
+    new_listener.on_release(_FakeKey(name="f7"))
+    assert events == ["press", "release"]
+
+
+def test_hold_hotkey_rebind_rolls_back_on_registration_failure():
+    from steadyclick.core.hotkeys import HoldHotkey
+
+    made = []
+    events = []
+
+    class Listener:
+        def __init__(self, attempt, on_press, on_release):
+            self.attempt = attempt
+            self.on_press = on_press
+            self.on_release = on_release
+            self.started = False
+            self.stopped = False
+
+        def start(self):
+            if self.attempt == 2:
+                raise RuntimeError("already in use")
+            self.started = True
+
+        def stop(self):
+            self.stopped = True
+
+    def factory(on_press, on_release):
+        listener = Listener(len(made) + 1, on_press, on_release)
+        made.append(listener)
+        return listener
+
+    hold = HoldHotkey(
+        "F6",
+        on_press=lambda: events.append("press"),
+        on_release=lambda: events.append("release"),
+        listener_factory=factory,
+    )
+    assert hold.register() == []
+    errors = hold.rebind("F7")
+    assert errors
+    assert any("restored" in message for message in errors)
+    assert hold.spec == "F6"
+    assert len(made) == 3
+    assert made[0].stopped
+    assert made[1].stopped
+    restored = made[2]
+    assert restored.started
+    restored.on_press(_FakeKey(name="f7"))
+    restored.on_press(_FakeKey(name="f6"))
+    restored.on_release(_FakeKey(name="f6"))
+    assert events == ["press", "release"]
+    hold.unregister_all()
+    assert restored.stopped

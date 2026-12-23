@@ -197,6 +197,8 @@ class AppConfig:
                 "faster": c.hotkeys.faster,
                 "reset": c.hotkeys.reset,
                 "quit": c.hotkeys.quit,
+                "macro_run": c.hotkeys.macro_run,
+                "macro_stop": c.hotkeys.macro_stop,
             },
         }
 

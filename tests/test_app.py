@@ -44,6 +44,7 @@ def rig(qapp, qtbot, tmp_path):
 
     def factory(spec, callbacks):
         listener = FakeListener(spec, callbacks)
+        made.setdefault("listeners", []).append(listener)
         made["listener"] = listener
         return listener
 
@@ -72,7 +73,18 @@ def test_app_starts_stopped_with_hotkeys_registered(rig):
     assert listener.started
     assert mouse.count == 0
     assert controller.clicker.snapshot().state.value == "stopped"
-    assert set(listener.spec) == {"<f6>", "<f12>", "<f7>", "<f8>", "<f9>", "<ctrl>+<shift>+q"}
+    assert set(listener.spec) == {
+        "<f6>",
+        "<f12>",
+        "<f7>",
+        "<f8>",
+        "<f9>",
+        "<f10>",
+        "<f11>",
+        "<ctrl>+<shift>+q",
+    }
+    callbacks = controller._hotkey_callbacks()
+    assert {"macro_run", "macro_stop"} <= set(callbacks)
 
 
 def test_f6_toggles_and_f12_panics(rig, qtbot):
@@ -129,6 +141,167 @@ def test_f12_panic_stops_macro_too(rig):
     listener.callbacks["<f12>"]()
     assert wait_until(lambda: controller.macro_runner.snapshot().state.value == "stopped")
     assert mouse.count == 0
+
+
+def test_macro_hotkeys_run_and_stop_current_macro(rig, qtbot):
+    controller, mouse, listener = rig
+    from steadyclick.core.macro import ClickStep, DelayStep
+
+    controller.window._set_macro_steps([DelayStep(5000), ClickStep()])
+    listener.callbacks["<f10>"]()
+    qtbot.waitUntil(lambda: controller.macro_runner.snapshot().is_running, timeout=3000)
+    thread = controller.macro_runner._thread
+    listener.callbacks["<f10>"]()  # running: must not restart
+    assert controller.macro_runner._thread is thread
+    listener.callbacks["<f11>"]()
+    assert wait_until(lambda: controller.macro_runner.snapshot().state.value == "stopped")
+    assert mouse.count == 0
+
+
+def test_macro_stop_hotkey_while_idle_is_noop(rig):
+    controller, _mouse, listener = rig
+    controller.window.macro_status_label.setText("keep me")
+    before = controller.macro_runner.snapshot()
+    listener.callbacks["<f11>"]()
+    after = controller.macro_runner.snapshot()
+    assert after.last_stop_reason is before.last_stop_reason
+    assert after.elapsed_ms == before.elapsed_ms
+    assert controller.window.macro_status_label.text() == "keep me"
+
+
+def test_macro_run_hotkey_empty_macro_reports_status(rig):
+    controller, _mouse, listener = rig
+    controller.window._set_macro_steps(())
+    controller.window.macro_status_label.setText("")
+    listener.callbacks["<f10>"]()
+    assert not controller.macro_runner.snapshot().is_running
+    assert controller.window.macro_status_label.text() != ""
+
+
+def test_macro_hotkey_callback_marshals_onto_gui_thread(rig, qtbot):
+    import threading
+
+    controller, mouse, listener = rig
+    from steadyclick.core.macro import ClickStep, DelayStep
+
+    controller.window._set_macro_steps([DelayStep(5000), ClickStep()])
+    seen = {}
+
+    def worker():
+        listener.callbacks["<f10>"]()
+        seen["immediate"] = controller.macro_runner.snapshot().is_running
+        seen["thread"] = threading.current_thread().ident
+
+    thread = threading.Thread(target=worker)
+    thread.start()
+    thread.join(timeout=3)
+    assert not thread.is_alive()
+    assert seen["thread"] != threading.main_thread().ident
+    assert seen["immediate"] is False
+    qtbot.waitUntil(lambda: controller.macro_runner.snapshot().is_running, timeout=3000)
+    controller.window.request_macro_stop()
+    assert wait_until(lambda: controller.macro_runner.snapshot().state.value == "stopped")
+
+
+def _patch_settings_dialog(monkeypatch, new_bindings):
+    from PySide6.QtWidgets import QDialog
+
+    class FakeSettingsDialog:
+        DialogCode = QDialog.DialogCode
+
+        def __init__(self, bindings, theme, close_to_tray, parent=None, **kwargs):
+            self._new_bindings = new_bindings
+
+        def exec(self):
+            return self.DialogCode.Accepted
+
+        def bindings(self):
+            return self._new_bindings
+
+        def theme(self):
+            return "system"
+
+        def close_to_tray(self):
+            return False
+
+        def text_scale_percent(self):
+            return 100
+
+        def density(self):
+            return "comfortable"
+
+        def font_family(self):
+            return "atkinson"
+
+        def click_feedback(self):
+            return True
+
+        def reduce_motion(self):
+            return False
+
+    monkeypatch.setattr("steadyclick.app.SettingsDialog", FakeSettingsDialog)
+
+
+def test_open_settings_rebinds_hold_hotkey_when_toggle_changes(rig, monkeypatch):
+    from types import SimpleNamespace
+
+    from steadyclick.core.hotkeys import HotkeyBindings
+
+    controller, mouse, _listener = rig
+    new_bindings = HotkeyBindings(toggle="F2")
+    _patch_settings_dialog(monkeypatch, new_bindings)
+    old_hold = controller.hold_hotkey._listener
+    controller.open_settings()
+    assert controller.config.hotkeys == new_bindings
+    assert controller.hold_hotkey.spec == "F2"
+    assert old_hold.stopped
+    new_hold = controller.hold_hotkey._listener
+    assert new_hold is not old_hold and new_hold.started
+    assert controller.window._base_config.hotkeys == new_bindings
+
+    controller.window.click_mode_combo.setCurrentIndex(
+        controller.window.click_mode_combo.findData("hold")
+    )
+    f2 = SimpleNamespace(name="f2", char=None)
+    new_hold.on_press(f2)
+    assert wait_until(lambda: mouse.count >= 2)
+    new_hold.on_release(f2)
+    assert wait_until(lambda: controller.clicker.snapshot().state.value == "stopped")
+
+
+def test_open_settings_rolls_back_when_hold_rebind_fails(rig, monkeypatch):
+    from steadyclick.core.hotkeys import HotkeyBindings
+
+    controller, _mouse, _listener = rig
+    original = controller.config.hotkeys
+    new_bindings = HotkeyBindings(toggle="F2", macro_run="F4", macro_stop="F5")
+    _patch_settings_dialog(monkeypatch, new_bindings)
+
+    class FailingHoldListener:
+        def __init__(self):
+            self.started = False
+            self.stopped = False
+
+        def start(self):
+            if controller.hold_hotkey.spec == "F2":
+                raise RuntimeError("F2 is reserved")
+            self.started = True
+
+        def stop(self):
+            self.stopped = True
+
+    controller.hold_hotkey._factory = lambda _p, _r: FailingHoldListener()
+    old_hold = controller.hold_hotkey._listener
+    controller.open_settings()
+    assert controller.hold_hotkey.spec == "F6"
+    assert old_hold.stopped
+    restored = controller.hold_hotkey._listener
+    assert restored is not old_hold and restored.started
+    assert controller.hotkeys.bindings == original
+    assert controller.config.hotkeys == original
+    assert controller.window._base_config.hotkeys == original
+    assert set(controller._test_made["listener"].spec) == set(original.to_pynput_spec())
+    assert "could not be registered" in controller.window.error_label.text()
 
 
 def test_hold_mode_press_starts_release_stops(rig):

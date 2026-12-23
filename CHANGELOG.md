@@ -1,5 +1,27 @@
 # Changelog
 
+## 1.23.0
+
+- **Macro run/stop hotkeys:** global `F10` runs the current macro and
+  `F11` stops it. Both are remappable in Settings, persisted in
+  `config.toml` (legacy configs default safely), collision-checked, and
+  the hold hotkey rolls back if a toggle rebind fails. Stopping an idle
+  macro is a no-op, running while running never restarts, and the `F12`
+  emergency stop still halts clicking and macros. Hotkey callbacks
+  marshal UI work onto the GUI thread through `SnapshotBridge`.
+- **Human duration input:** duration fields accept minutes, seconds, and
+  milliseconds via explicit units, compound values like `1 min 30 s`,
+  colon `1:30`, and decimals. Bare numbers keep each field's unit
+  (milliseconds for macro delays/holds, seconds for Stop after) and all
+  hard caps are unchanged. Step descriptions and cumulative estimates
+  format durations readably.
+- **UI polish:** running-row highlight and disabled/pressed/checked and
+  macro-status styles use semantic theme tokens across light, dark, and
+  contrast themes. The macro status label exposes an accessible state
+  property, buttons/cards/folder filters use plain text without emoji
+  icons, Favorites is a checkable button, hotkey hints/tooltips follow
+  bindings, and the 250 ms poll skips redundant status repaints.
+
 ## 1.22.0
 
 - **Recording polish (Phase A):** recording now excludes common browsers

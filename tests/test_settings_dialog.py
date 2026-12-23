@@ -53,10 +53,29 @@ def test_duplicate_hotkey_blocks_apply(dialog):
 
 def test_reset_defaults(dialog):
     dialog._edits["toggle"].set_value("F2")
+    dialog._edits["macro_stop"].set_value("F3")
     dialog._reset_defaults()
     assert dialog.bindings() == HotkeyBindings()
+    assert dialog._edits["macro_stop"].value() == "F11"
     assert dialog.theme() == "system"
     assert dialog.close_to_tray() is False
+
+
+def test_macro_hotkey_rows_validate_and_reset(dialog):
+    from steadyclick.ui.settings_dialog import ACTIONS
+
+    actions = dict(ACTIONS)
+    assert {"macro_run", "macro_stop"} <= set(actions)
+    assert dialog._edits["macro_run"].value() == "F10"
+    assert dialog._edits["macro_stop"].value() == "F11"
+    dialog._edits["macro_run"].set_value("F6")  # duplicate of toggle
+    dialog._validate()
+    assert not dialog._ok_button.isEnabled()
+    assert "F6" in dialog.validation_label.text()
+    dialog._reset_defaults()
+    assert dialog.bindings() == HotkeyBindings()
+    assert dialog._ok_button.isEnabled()
+    assert dialog.validation_label.text() == ""
 
 
 def test_spec_from_function_key_event():

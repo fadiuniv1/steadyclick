@@ -88,13 +88,29 @@ DARK = {
 }
 
 
-def build_stylesheet(
-    dark: bool,
-    scale: float = 1.0,
-    density: str = "comfortable",
-    contrast: bool = False,
-    font_family: str = "atkinson",
-) -> str:
+def resolve_dark(theme: str, *, system_dark: bool | None = None) -> bool:
+    """Resolve a theme setting to the dark palette flag.
+
+    ``contrast`` deliberately uses the light palette with high-contrast token
+    overrides. ``system`` asks Qt for the OS colour scheme when available.
+    """
+    if theme == "dark":
+        return True
+    if theme in ("light", "contrast"):
+        return False
+    if system_dark is not None:
+        return bool(system_dark)
+    try:
+        from PySide6.QtGui import QGuiApplication
+
+        scheme = QGuiApplication.styleHints().colorScheme()  # Qt >= 6.5
+        return str(scheme.name).lower().endswith("dark")
+    except Exception:
+        return False
+
+
+def theme_tokens(dark: bool, contrast: bool = False) -> dict[str, str]:
+    """Return the palette tokens used by the stylesheet and custom painting."""
     c = dict(DARK if dark else LIGHT)
     if contrast:
         c.update(
@@ -111,6 +127,23 @@ def build_stylesheet(
                 "danger_dark": "#FCA5A5" if dark else "#7F1D1D",
             }
         )
+    # Derived semantic tokens keep state styling on the palette, never hex.
+    c.setdefault("disabled_bg", c["field"])
+    c.setdefault("disabled_ink", c["muted"])
+    c.setdefault("pressed_bg", c["running_bg"])
+    c.setdefault("row_running_bg", c["running_bg"])
+    c.setdefault("dry_run_bg", c["field"])
+    return c
+
+
+def build_stylesheet(
+    dark: bool,
+    scale: float = 1.0,
+    density: str = "comfortable",
+    contrast: bool = False,
+    font_family: str = "atkinson",
+) -> str:
+    c = theme_tokens(dark, contrast)
     css = f"""
 * {{
     font-family: "Atkinson Hyperlegible", "Segoe UI", "Noto Sans", sans-serif;
@@ -164,6 +197,27 @@ QLabel#statValue {{
 QLabel#statCaption, QLabel#cpsLabel, QLabel#sectionHint {{
     color: {c["muted"]};
 }}
+QLabel#macroStatus {{
+    color: {c["muted"]};
+    padding: 4px 8px;
+    border-radius: 6px;
+    border: 1px solid transparent;
+}}
+QLabel#macroStatus[macroState="running"] {{
+    background: {c["running_bg"]};
+    color: {c["signal_dark"]};
+    border: 1px solid {c["signal"]};
+}}
+QLabel#macroStatus[macroState="dry_run"] {{
+    background: {c["dry_run_bg"]};
+    color: {c["signal_dark"]};
+    border: 1px solid {c["signal"]};
+}}
+QLabel#macroStatus[macroState="error"] {{
+    background: {c["error_bg"]};
+    color: {c["danger"]};
+    border: 1px solid {c["danger"]};
+}}
 QLabel#sectionLabel {{
     font-weight: 700;
     font-size: 15px;
@@ -182,6 +236,21 @@ QPushButton {{
     padding: 7px 14px;
 }}
 QPushButton:hover {{ border-color: {c["signal"]}; }}
+QPushButton:pressed {{
+    background: {c["pressed_bg"]};
+    border-color: {c["signal_dark"]};
+}}
+QPushButton:checked {{
+    background: {c["running_bg"]};
+    border-color: {c["signal"]};
+    color: {c["signal_dark"]};
+}}
+QPushButton:disabled, QPushButton#startStopButton:disabled,
+QPushButton#panicButton:disabled {{
+    background: {c["disabled_bg"]};
+    color: {c["disabled_ink"]};
+    border-color: {c["line"]};
+}}
 QPushButton:focus, QRadioButton:focus, QCheckBox:focus,
 QSpinBox:focus, QSlider:focus, QComboBox:focus, QLineEdit:focus {{
     outline: 2px solid {c["signal"]};

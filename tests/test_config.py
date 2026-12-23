@@ -106,6 +106,31 @@ def test_excluded_apps_privacy_defaults_and_overrides():
     assert custom.excluded_apps == ("myapp.exe",)
 
 
+def test_macro_hotkeys_default_load_and_round_trip(tmp_path):
+    c = AppConfig()
+    assert c.hotkeys.macro_run == "F10"
+    assert c.hotkeys.macro_stop == "F11"
+    # Legacy configs without the new keys pick up safe defaults.
+    legacy = AppConfig.from_dict(
+        {"hotkeys": {"toggle": "F6", "panic": "F12", "slower": "F7", "faster": "F8"}}
+    )
+    assert legacy.hotkeys.macro_run == "F10"
+    assert legacy.hotkeys.macro_stop == "F11"
+    # Duplicate new hotkeys in a file fall back to the default full set.
+    dup = AppConfig.from_dict({"hotkeys": {"macro_run": "F6"}})
+    assert dup.hotkeys == HotkeyBindings()
+    custom = AppConfig(hotkeys=HotkeyBindings(macro_run="Ctrl+F10", macro_stop="Ctrl+F11"))
+    p = tmp_path / "config.toml"
+    save_config(custom, p)
+    text = p.read_text(encoding="utf-8")
+    assert 'macro_run = "Ctrl+F10"' in text
+    assert 'macro_stop = "Ctrl+F11"' in text
+    loaded, err = load_config(p)
+    assert err is None
+    assert loaded.hotkeys.macro_run == "Ctrl+F10"
+    assert loaded.hotkeys.macro_stop == "Ctrl+F11"
+
+
 def test_window_geometry_defaults_and_clamps():
     c = AppConfig()
     assert (c.window_x, c.window_y, c.window_width, c.window_height) == (0, 0, 560, 600)

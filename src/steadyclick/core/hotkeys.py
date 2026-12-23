@@ -104,6 +104,8 @@ class HotkeyBindings:
     faster: str = "F8"
     reset: str = "F9"
     quit: str = "Ctrl+Shift+Q"
+    macro_run: str = "F10"
+    macro_stop: str = "F11"
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "toggle", normalize_hotkey(self.toggle))
@@ -112,6 +114,8 @@ class HotkeyBindings:
         object.__setattr__(self, "faster", normalize_hotkey(self.faster))
         object.__setattr__(self, "reset", normalize_hotkey(self.reset))
         object.__setattr__(self, "quit", normalize_hotkey(self.quit))
+        object.__setattr__(self, "macro_run", normalize_hotkey(self.macro_run))
+        object.__setattr__(self, "macro_stop", normalize_hotkey(self.macro_stop))
         self.validate()
 
     def validate(self) -> None:
@@ -134,6 +138,8 @@ class HotkeyBindings:
             "faster": self.faster,
             "reset": self.reset,
             "quit": self.quit,
+            "macro_run": self.macro_run,
+            "macro_stop": self.macro_stop,
         }
 
     @classmethod
@@ -241,15 +247,23 @@ class HoldHotkey:
         on_release: Callable[[], None],
         listener_factory=None,
     ) -> None:
-        canonical = normalize_hotkey(spec)
-        parts = human_to_pynput(canonical).split("+")
-        self._modifiers = {p for p in parts[:-1] if p in _MODIFIER_TOKENS}
-        self._key_token = parts[-1]
         self._on_press_cb = on_press
         self._on_release_cb = on_release
         self._factory = listener_factory or _default_hold_factory
         self._pressed_modifiers: set[str] = set()
         self._listener = None
+        self._apply_spec(normalize_hotkey(spec))
+
+    @property
+    def spec(self) -> str:
+        return self._spec
+
+    def _apply_spec(self, canonical: str) -> None:
+        parts = human_to_pynput(canonical).split("+")
+        self._spec = canonical
+        self._modifiers = {p for p in parts[:-1] if p in _MODIFIER_TOKENS}
+        self._key_token = parts[-1]
+        self._pressed_modifiers.clear()
 
     @staticmethod
     def _token_for(key) -> str | None:
@@ -306,6 +320,21 @@ class HoldHotkey:
             self._listener = None
             return errors
         return errors
+
+    def rebind(self, spec: str) -> list[str]:
+        new_spec = normalize_hotkey(spec)
+        if new_spec == self._spec:
+            return []
+        previous = self._spec
+        self.unregister_all()
+        self._apply_spec(new_spec)
+        errors = self.register()
+        if not errors:
+            return errors
+        self.unregister_all()
+        self._apply_spec(previous)
+        restore_errors = self.register()
+        return errors + restore_errors + ["Previous hotkey was restored."]
 
     def unregister_all(self) -> None:
         if self._listener is not None:

@@ -308,7 +308,7 @@ def test_builder_duration_estimates(qtbot, tmp_path):
     dialog.show()
     assert "+250 ms" in dialog.step_list.item(0).text()
     assert "+250 ms" in dialog.step_list.item(1).text()
-    assert "+1.0 s" in dialog.step_list.item(2).text()
+    assert "+1 s" in dialog.step_list.item(2).text()
     assert "…" in dialog.step_list.item(3).text()
 
 
@@ -374,6 +374,34 @@ def test_builder_record_button_emits_signal(qtbot, tmp_path):
     assert "Stop" in dialog.record_button.text()
     dialog.set_recording_state(False)
     assert "Record" in dialog.record_button.text()
+
+
+def test_builder_buttons_and_rows_avoid_emoji_and_name_record_state(builder):
+    dialog, *_ = builder
+    buttons = [
+        dialog.add_click_button,
+        dialog.add_fixed_button,
+        dialog.add_find_button,
+        dialog.add_delay_button,
+        dialog.add_key_button,
+        dialog.add_move_button,
+        dialog.add_section_button,
+        dialog.add_chord_button,
+        dialog.add_image_button,
+        dialog.record_button,
+    ]
+    texts = [b.text() for b in buttons]
+    texts += [dialog.step_list.item(i).text() for i in range(dialog.step_list.count())]
+    assert not any(any(ord(ch) >= 0x2600 for ch in text) for text in texts), texts
+    assert dialog.record_button.text() == "Record"
+    assert dialog.record_button.accessibleName() == "Record macro actions"
+    assert all(b.toolTip() for b in buttons)
+    dialog.set_recording_state(True)
+    assert dialog.record_button.text() == "Stop & review"
+    assert "Stop" in dialog.record_button.accessibleName()
+    dialog.set_recording_state(False)
+    assert dialog.record_button.text() == "Record"
+    assert dialog.record_button.accessibleName() == "Record macro actions"
 
 
 def test_inspector_edit_does_not_rebuild_whole_list(qtbot, tmp_path):

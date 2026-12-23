@@ -22,6 +22,8 @@ from steadyclick.ui.hotkey_editor import HotkeyLineEdit
 ACTIONS = (
     ("toggle", "Start / stop clicking"),
     ("panic", "Emergency stop"),
+    ("macro_run", "Run macro"),
+    ("macro_stop", "Stop macro"),
     ("slower", "Slower (+10 ms)"),
     ("faster", "Faster (−10 ms)"),
     ("reset", "Reset speed"),

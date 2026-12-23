@@ -26,29 +26,27 @@ from steadyclick.core.state import ClickerSnapshot
 from steadyclick.platform.windows import foreground_window, is_foreground
 from steadyclick.ui.main_window import MainWindow, clamped_window_geometry
 from steadyclick.ui.settings_dialog import SettingsDialog
-from steadyclick.ui.theme import build_stylesheet, register_bundled_fonts
+from steadyclick.ui.theme import build_stylesheet, register_bundled_fonts, resolve_dark
 from steadyclick.ui.tray import TrayIcon, make_app_icon
 
 log = logging.getLogger("steadyclick")
 
 
 class SnapshotBridge(QObject):
-    """Marshals clicker-thread callbacks onto the GUI thread."""
+    """Marshals clicker/hotkey callbacks onto the GUI thread."""
 
     snapshot = Signal(object)
     quit_requested = Signal()
+    toggle_requested = Signal()
+    macro_run_requested = Signal()
+    macro_stop_requested = Signal()
+    panic_ui_requested = Signal()
+    hold_press_requested = Signal()
+    hold_release_requested = Signal()
 
 
 def _is_dark(theme: str) -> bool:
-    if theme == "dark":
-        return True
-    if theme in ("light", "contrast"):
-        return False
-    try:
-        scheme = QGuiApplication.styleHints().colorScheme()  # Qt >= 6.5
-        return scheme.name.lower().endswith("dark")
-    except Exception:
-        return False
+    return resolve_dark(theme)
 
 
 def apply_theme(
@@ -116,6 +114,12 @@ class SteadyClickApp(QObject):
         self.window.settings_requested.connect(self.open_settings)
         self.window.quit_requested.connect(self.shutdown)
         self.window.tray_hide_requested.connect(self._on_hidden_to_tray)
+        self.bridge.toggle_requested.connect(self._toggle_from_hotkey)
+        self.bridge.macro_run_requested.connect(self.window.request_macro_run)
+        self.bridge.macro_stop_requested.connect(self.window.request_macro_stop)
+        self.bridge.panic_ui_requested.connect(self.window.request_panic_cleanup)
+        self.bridge.hold_press_requested.connect(self._hold_press)
+        self.bridge.hold_release_requested.connect(self._hold_release)
 
         self.tray = TrayIcon(self)
         self.tray.toggle_requested.connect(self._toggle_from_hotkey)
@@ -145,8 +149,8 @@ class SteadyClickApp(QObject):
         errors = self.hotkeys.register()
         self.hold_hotkey = HoldHotkey(
             self.config.hotkeys.toggle,
-            self._hold_press,
-            self._hold_release,
+            self.bridge.hold_press_requested.emit,
+            self.bridge.hold_release_requested.emit,
             listener_factory=hold_factory,
         )
         errors = errors + self.hold_hotkey.register()
@@ -175,22 +179,22 @@ class SteadyClickApp(QObject):
     # -- hotkey callbacks (may run on the listener thread; all are thread-safe) -------
     def _hotkey_callbacks(self) -> dict:
         return {
-            "toggle": self._toggle_from_hotkey,
+            "toggle": self.bridge.toggle_requested.emit,
             "panic": self._panic_stop_all,
             "slower": lambda: self.clicker.adjust_interval(STEP_MS),
             "faster": lambda: self.clicker.adjust_interval(-STEP_MS),
             "reset": self.clicker.reset_interval,
             "quit": self.bridge.quit_requested.emit,
+            "macro_run": self.bridge.macro_run_requested.emit,
+            "macro_stop": self.bridge.macro_stop_requested.emit,
         }
 
     def _panic_stop_all(self) -> None:
-        """Emergency stop: halt clicking *and* any running macro."""
+        """Emergency stop: halt clicking *and* any running macro immediately."""
         self.clicker.panic_stop()
         self.macro_runner.panic_stop()
-        window = getattr(self, "window", None)
-        if window is not None:
-            window.discard_recording()
-            window._update_macro_status()
+        if getattr(self, "window", None) is not None:
+            self.bridge.panic_ui_requested.emit()
 
     def _hold_press(self) -> None:
         # Only meaningful in hold mode; in toggle modes the regular
@@ -301,8 +305,15 @@ class SteadyClickApp(QObject):
         new_bindings = dialog.bindings()
         errors: list[str] = []
         if new_bindings != self.config.hotkeys:
+            old_bindings = self.config.hotkeys
             errors = self.hotkeys.rebind(new_bindings)
-            if not any("restored" in message for message in errors):
+            applied = not any("restored" in message for message in errors)
+            if applied and new_bindings.toggle != old_bindings.toggle:
+                hold_errors = self.hold_hotkey.rebind(new_bindings.toggle)
+                if hold_errors:
+                    errors = hold_errors + self.hotkeys.rebind(old_bindings)
+                    applied = False
+            if applied:
                 self.config = replace(self.config, hotkeys=new_bindings)
                 self.window.set_hotkey_bindings(new_bindings)
         self.config = replace(

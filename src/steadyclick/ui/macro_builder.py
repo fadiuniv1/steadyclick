@@ -43,6 +43,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from steadyclick.core.durations import format_duration_ms
 from steadyclick.core.keyboard import create_keyboard
 from steadyclick.core.macro import (
     ChordStep,
@@ -62,6 +63,7 @@ from steadyclick.core.pixels import ScreenFrame, extract_palette
 from steadyclick.core.profiles import MacroStore
 from steadyclick.core.screen import QtScreenCapture, load_image_frame
 from steadyclick.core.state import MouseButton
+from steadyclick.ui.duration_spin import DurationSpinBox
 
 BUTTONS = (
     ("Left", "left"),
@@ -71,23 +73,24 @@ BUTTONS = (
 
 
 def step_icon(step) -> str:
+    """Return a short plain-text tag for a step (no emoji structural icons)."""
     if isinstance(step, ChordStep):
-        return "🔗"
+        return "Chord"
     if isinstance(step, SectionStep):
-        return "📁"
+        return "Section"
     if isinstance(step, ImageMatchStep):
-        return "🖼"
+        return "Image"
     if isinstance(step, FindColorStep):
-        return "🎨"
+        return "Color"
     if isinstance(step, ClickStep):
-        return "🎯" if step.is_fixed else "👆"
+        return "Fixed" if step.is_fixed else "Click"
     if isinstance(step, DelayStep):
-        return "⏱"
+        return "Delay"
     if isinstance(step, KeyStep):
-        return "⌨"
+        return "Key"
     if isinstance(step, MoveStep):
-        return "➡"
-    return "•"
+        return "Move"
+    return "Step"
 
 
 def _frame_to_qimage(frame: ScreenFrame) -> QImage:
@@ -409,27 +412,35 @@ class MacroBuilderDialog(QDialog):
         gallery_title = QLabel("Add step", self, objectName="sectionLabel")
         layout.addWidget(gallery_title)
         gallery = []
-        self.add_click_button = self._small_button("👆 Click", "builderAddClick")
+        self.add_click_button = self._small_button("Click", "builderAddClick")
+        self.add_click_button.setToolTip("Add a left-click step at the mouse position")
         self.add_click_button.clicked.connect(lambda: self._gallery_add(ClickStep()))
-        self.add_fixed_button = self._small_button("🎯 Fixed click", "builderAddFixed")
+        self.add_fixed_button = self._small_button("Fixed click", "builderAddFixed")
+        self.add_fixed_button.setToolTip("Add a click at fixed screen coordinates")
         self.add_fixed_button.clicked.connect(lambda: self._gallery_add(ClickStep(x=0, y=0)))
-        self.add_find_button = self._small_button("🎨 Find color", "builderAddFind")
+        self.add_find_button = self._small_button("Find color", "builderAddFind")
+        self.add_find_button.setToolTip("Add a step that clicks when a colour appears")
         self.add_find_button.clicked.connect(
             lambda: self._gallery_add(
                 FindColorStep(region=(0, 0, 300, 180), palette=((255, 0, 0),))
             )
         )
-        self.add_delay_button = self._small_button("⏱ Delay", "builderAddDelay")
+        self.add_delay_button = self._small_button("Delay", "builderAddDelay")
+        self.add_delay_button.setToolTip("Add a wait step (accepts ms, s, or min)")
         self.add_delay_button.clicked.connect(lambda: self._gallery_add(DelayStep()))
-        self.add_key_button = self._small_button("⌨ Key", "builderAddKey")
+        self.add_key_button = self._small_button("Key", "builderAddKey")
+        self.add_key_button.setToolTip("Add a key press step")
         self.add_key_button.clicked.connect(lambda: self._gallery_add(KeyStep()))
-        self.add_move_button = self._small_button("➡ Move", "builderAddMove")
+        self.add_move_button = self._small_button("Move", "builderAddMove")
+        self.add_move_button.setToolTip("Move the pointer to fixed coordinates")
         self.add_move_button.clicked.connect(lambda: self._gallery_add(MoveStep()))
-        self.add_section_button = self._small_button("📁 Section", "builderAddSection")
+        self.add_section_button = self._small_button("Section", "builderAddSection")
+        self.add_section_button.setToolTip("Add a named, collapsible section")
         self.add_section_button.clicked.connect(self._add_section_step)
-        self.add_chord_button = self._small_button("🔗 Chord", "builderAddChord")
+        self.add_chord_button = self._small_button("Chord", "builderAddChord")
+        self.add_chord_button.setToolTip("Add a key combination with a hold time")
         self.add_chord_button.clicked.connect(lambda: self._gallery_add(ChordStep()))
-        self.add_image_button = self._small_button("🖼 Find image", "builderAddImage")
+        self.add_image_button = self._small_button("Find image", "builderAddImage")
         self.add_image_button.setToolTip("Find a template image on screen, then click it")
         self.add_image_button.clicked.connect(lambda: self._gallery_add(ImageMatchStep()))
         gallery = [
@@ -472,7 +483,8 @@ class MacroBuilderDialog(QDialog):
         layout.addLayout(template_row)
 
         record_row = QHBoxLayout()
-        self.record_button = self._small_button("● Record", "builderRecordButton")
+        self.record_button = self._small_button("Record", "builderRecordButton")
+        self.record_button.setAccessibleName("Record macro actions")
         self.record_button.setToolTip(
             "Record mouse/special-key actions into steps. Typed characters are never recorded."
         )
@@ -553,6 +565,25 @@ class MacroBuilderDialog(QDialog):
         spin.valueChanged.connect(lambda *_a: self._apply_inspector())
         return spin
 
+    def _duration_spin(
+        self,
+        name: str,
+        lo: int,
+        hi: int,
+        value: int,
+        default_unit: str,
+        accessible_name: str,
+    ) -> DurationSpinBox:
+        spin = DurationSpinBox(default_unit, self)
+        spin.setObjectName(name)
+        spin.setAccessibleName(accessible_name)
+        spin.setRange(lo, hi)
+        spin.setValue(value)
+        spin.setMinimumHeight(32)
+        spin.setMinimumWidth(120)
+        spin.valueChanged.connect(lambda *_a: self._apply_inspector())
+        return spin
+
     def _page(self, title_text: str) -> tuple[QWidget, QVBoxLayout]:
         page = QWidget(self)
         layout = QVBoxLayout(page)
@@ -593,12 +624,21 @@ class MacroBuilderDialog(QDialog):
 
     def _build_delay_page(self) -> QWidget:
         page, layout = self._page("Wait before the next step")
-        self.delay_spin = self._spin("builderDelay", 0, 60_000, 100, " ms")
+        self.delay_spin = self._duration_spin(
+            "builderDelay", 0, 60_000, 100, "ms", "Delay duration (ms, s, or min)"
+        )
         row = QHBoxLayout()
         row.addWidget(QLabel("Delay:", self))
         row.addWidget(self.delay_spin)
         row.addStretch(1)
         layout.addLayout(row)
+        hint = QLabel(
+            "Accepts ms, s, min, or m:ss — e.g. 250 ms, 1.5 s, 1 min, 1:30 (max 1 min).",
+            self,
+            objectName="sectionHint",
+        )
+        hint.setWordWrap(True)
+        layout.addWidget(hint)
         layout.addStretch(1)
         return page
 
@@ -615,10 +655,19 @@ class MacroBuilderDialog(QDialog):
         layout.addLayout(row)
         hold_row = QHBoxLayout()
         hold_row.addWidget(QLabel("Hold:", self))
-        self.chord_hold_spin = self._spin("builderChordHold", 0, 60_000, 0, " ms")
+        self.chord_hold_spin = self._duration_spin(
+            "builderChordHold", 0, 60_000, 0, "ms", "Hold duration (ms, s, or min)"
+        )
         hold_row.addWidget(self.chord_hold_spin)
         hold_row.addStretch(1)
         layout.addLayout(hold_row)
+        hold_hint = QLabel(
+            "Hold time accepts ms, s, min, or m:ss (0 = quick press; max 1 min).",
+            self,
+            objectName="sectionHint",
+        )
+        hold_hint.setWordWrap(True)
+        layout.addWidget(hold_hint)
         layout.addStretch(1)
         return page
 
@@ -820,12 +869,8 @@ class MacroBuilderDialog(QDialog):
             elif isinstance(prior, (FindColorStep, ImageMatchStep)):
                 unknown = True
                 break
-        estimate = (
-            "…"
-            if unknown
-            else (f"{total_ms} ms" if total_ms < 1000 else f"{total_ms / 1000:.1f} s")
-        )
-        return f"{step_icon(step)}  {step.describe()}  ·  +{estimate}"
+        estimate = "…" if unknown else format_duration_ms(total_ms)
+        return f"{step.describe()}  ·  +{estimate}"
 
     def _refresh_list(self, select_row: int | None = None) -> None:
         self.step_list.clear()
@@ -968,7 +1013,10 @@ class MacroBuilderDialog(QDialog):
 
     def set_recording_state(self, active: bool) -> None:
         if hasattr(self, "record_button"):
-            self.record_button.setText("■ Stop & review" if active else "● Record")
+            self.record_button.setText("Stop & review" if active else "Record")
+            self.record_button.setAccessibleName(
+                "Stop recording and review" if active else "Record macro actions"
+            )
 
     def _insert_steps(self, steps) -> None:
         if not steps:

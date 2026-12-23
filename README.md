@@ -6,7 +6,7 @@ stops the instant you say so, and never starts by itself.
 
 - **Emergency stop everywhere:** the `Stop now` button, the `F12` hotkey,
   and the tray menu all stop clicking and release any pressed button.
-- **Global hotkeys:** start/stop, emergency stop, speed up/down, reset, quit.
+- **Global hotkeys:** start/stop, run/stop macro, emergency stop, speed up/down, reset, quit.
 - **Hard safety limits:** 50 ms–5000 ms intervals, optional click/time limits,
   optional target-window guard. These limits cannot be bypassed through the
   GUI, hotkeys, CLI, or a hand-edited settings file.
@@ -39,7 +39,7 @@ Load/Delete, and Run / Dry-run controls.*
   <img src="docs/images/macro-builder.png" alt="Macro Builder popup with the find-color inspector" width="760">
 </p>
 
-*Macro Builder popup: step list with icons, find-color inspector with
+*Macro Builder popup: step list with clear descriptions, find-color inspector with
 thumbnail canvas (object box teal, scan box orange, match ✕), palette
 swatches, named scan boxes, and a Test scan result (nothing clicked).*
 
@@ -97,6 +97,9 @@ Then:
    is focused).
 3. Press `F12` or **Stop now** to stop immediately.
 
+For macros, press `F10` to run the current macro and `F11` to stop the
+running macro (`F12` still halts both clicking and macros).
+
 Tip: from source, `pythonw -m steadyclick` launches without a console
 window; the `steadyclick` command keeps one (useful for CLI mode).
 
@@ -115,11 +118,16 @@ See **Packaging (Windows .exe)** below for installer/signing notes.
 | Hotkey           | Action                        |
 |------------------|-------------------------------|
 | `F6`             | Start / stop clicking         |
-| `F12`            | Emergency stop                |
+| `F10`            | Run current macro             |
+| `F11`            | Stop running macro            |
+| `F12`            | Emergency stop (clicks + macros) |
 | `F7`             | Slower (+10 ms)               |
 | `F8`             | Faster (−10 ms)               |
 | `F9`             | Reset speed (100 ms)          |
 | `Ctrl+Shift+Q`   | Quit SteadyClick              |
+
+`F11` only stops the macro runner; `F12` / **Stop now** always halts
+both clicking and any running macro and releases pressed inputs.
 
 If a hotkey is already used by another app, SteadyClick tells you and
 stays stopped — open **Settings → Capture** to pick a different key. The
@@ -135,8 +143,12 @@ emergency-stop button in the window and tray always works.
   (10 clicks, short pause, repeat). CLI mirrors this with `--mode`,
   `--pattern`, and `--pattern-end`.
 - **Button:** left, right, or middle.
-- **Safety limits:** stop after N seconds and/or N clicks (on by default:
-  60 s / 1,000 clicks).
+- **Safety limits:** stop after N seconds/minutes and/or N clicks (on by
+  default: 60 s / 1,000 clicks). Duration fields accept `ms`, `s`/`sec`,
+  `min`, and `h` units, compound input such as `1 min 30 s`, or `1:30`
+  (minutes:seconds). Bare numbers keep each field's unit (milliseconds
+  for macro delays/holds, seconds for Stop after); hard caps are still
+  enforced.
 - **Stop when the target window loses focus:** start clicking from the
   target app with the hotkey; clicking stops when that window is no longer
   in front. Best started with `F6` while the target app is focused.
@@ -172,7 +184,8 @@ Press **Edit macro…** to open the
 **Macro Builder** popup: a step list on the left (drag to reorder,
 duplicate, delete) and a contextual editor on the right that changes
 with the selected step type. Add steps from the gallery at the bottom
-left. Nothing runs until you press **Run macro**.
+left. Nothing runs until you press **Run macro** (or the `F10` hotkey);
+`F11` stops a running macro.
 
 Step types:
 
@@ -202,10 +215,13 @@ Step types:
   the template at 75%/100%/150% (Test scan reports the winning scale),
   and **grayscale** matching ignores hue. Templates are stored as small
   PNGs in a local per-user `templates/` folder — never synced or logged.
-- **Delay** — waits the chosen milliseconds (interruptible).
+- **Delay** — waits the chosen duration (interruptible). Accepts ms, s,
+  or min input like `1.5 s`, `1 min 30 s`, or `1:30`; bare numbers are
+  milliseconds, clamped to 0–60,000 ms.
 - **Key** — presses a key or combination (e.g. `Ctrl+Shift+Q`).
 - **Chord** — presses a combination and can hold it for a set duration
-  before releasing (releases always happen on stop/panic too).
+  before releasing (same ms/s/min duration input; releases always happen
+  on stop/panic too).
 - **Move** — moves the mouse without clicking.
 - **Section** — a named chapter header (adds via a name prompt). It
   never executes; collapse/expand it in the Builder to hide its steps,
@@ -219,13 +235,14 @@ Wait → find + click, Repeat fixed ×10), cumulative **duration
 estimates** on each row, and keyboard shortcuts (Ctrl+Z/Y undo/redo,
 Ctrl+D duplicate, Delete — see the `?` button).
 
-- **Record** — in the Builder, **● Record** captures your mouse clicks,
+- **Record** — in the Builder, **Record** captures your mouse clicks,
   drags, and special keys behind a visible recording pill; **Stop &
   review** converts them to editable steps, Discard (or F12) throws
   them away. Typed characters are never recorded, and excluded apps
   pause capture while in front.
 - **Repeat** — runs the whole sequence 1–1000 times (hard cap).
-- **Run macro / Dry run / Stop macro** — explicit start only. Dry run
+- **Run macro / Dry run / Stop macro** — explicit start only, also
+  reachable with the `F10` (run) and `F11` (stop) hotkeys. Dry run
   rehearses everything (including color scans) without clicking,
   pressing keys, or moving the mouse. The running step is highlighted
   in the panel list. Errors, panic, and app shutdown always halt the
@@ -235,9 +252,10 @@ Ctrl+D duplicate, Delete — see the `?` button).
 stored locally in `macros.json` next to your settings (never synced,
 never logged) and can be reloaded or deleted from the profile row or
 the saved-macros grid. Organize them with **folders** (card Folder…
-button), **favorites** (★ on each card), and **Recent** ordering —
-loading or running a named macro updates its recency. Loading a
-profile fills the editor — nothing runs until you press **Run macro**.
+button), **favorites** (the Favorite button on each card), and
+**Recent** ordering — loading or running a named macro updates its
+recency. Loading a profile fills the editor — nothing runs until you
+press **Run macro**.
 Corrupt profile entries are skipped with a message.
 
 Planned next (see the plans in `docs/superpowers/plans/` and the roadmap

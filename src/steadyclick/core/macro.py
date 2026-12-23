@@ -14,6 +14,7 @@ from contextlib import suppress
 from dataclasses import dataclass
 from enum import StrEnum
 
+from steadyclick.core.durations import format_duration_ms
 from steadyclick.core.hotkeys import normalize_hotkey
 from steadyclick.core.imaging import (
     MULTI_SCALES,
@@ -98,7 +99,7 @@ class ChordStep:
 
     def describe(self) -> str:
         if self.hold_ms:
-            return f"Hold {self.spec} for {self.hold_ms} ms"
+            return f"Hold {self.spec} for {format_duration_ms(self.hold_ms)}"
         return f"Press chord {self.spec}"
 
 
@@ -110,7 +111,7 @@ class DelayStep:
         object.__setattr__(self, "ms", _clamp_int(self.ms, 0, HARD_MAX_DELAY_MS, 100))
 
     def describe(self) -> str:
-        return f"Wait {self.ms} ms"
+        return f"Wait {format_duration_ms(self.ms)}"
 
 
 @dataclass(frozen=True, slots=True)

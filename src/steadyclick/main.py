@@ -98,6 +98,8 @@ def run_cli(args: argparse.Namespace) -> int:
                 "faster": lambda: clicker.adjust_interval(-10),
                 "reset": clicker.reset_interval,
                 "quit": clicker.panic_stop,
+                "macro_run": lambda: None,
+                "macro_stop": lambda: None,
             },
         )
         errors = hotkeys.register()

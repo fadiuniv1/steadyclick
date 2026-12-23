@@ -107,7 +107,7 @@ def test_button_radios_apply_to_clicker(rig):
 def test_limits_round_trip_widgets(rig):
     _, _, window = rig
     window.duration_check.setChecked(True)
-    window.duration_spin.setValue(30)
+    window.duration_spin.setValue(30_000)
     window.clicks_check.setChecked(True)
     window.clicks_spin.setValue(42)
     window.focus_check.setChecked(True)
@@ -139,7 +139,7 @@ def test_set_config_populates_widgets(rig):
     assert window.interval_spin.value() == 333
     assert window.button_middle.isChecked()
     assert window.clicks_spin.value() == 7
-    assert window.duration_spin.value() == 5
+    assert window.duration_spin.value() == 5_000
     assert window.jitter_spin.value() == 9
 
 
@@ -147,6 +147,53 @@ def test_hotkey_summary_matches_bindings(rig):
     _, _, window = rig
     text = window.hotkey_summary.text()
     assert "F6" in text and "F12" in text and "Ctrl+Shift+Q" in text
+
+
+def test_hotkey_hints_follow_bindings(rig):
+    from steadyclick.core.hotkeys import HotkeyBindings
+
+    _, _, window = rig
+    bindings = HotkeyBindings(macro_run="F2", macro_stop="F3", panic="F4")
+    window.set_hotkey_bindings(bindings)
+    summary = window.hotkey_summary.text()
+    assert "F2" in summary and "F3" in summary and "F4" in summary
+    footer = window.footer_hint.text()
+    assert "F2" in footer and "F3" in footer and "F4" in footer
+    assert "F2" in window.macro_run_button.toolTip()
+    assert "F3" in window.macro_stop_button.toolTip()
+    assert "F4" in window.panic_button.toolTip()
+    assert "F4" in window.safety_note.text()
+
+
+def test_macro_request_methods_are_idempotent(rig, qtbot):
+    from steadyclick.core.macro import ClickStep, DelayStep
+
+    mouse, _clicker, window = rig
+    window._set_macro_steps([DelayStep(5000), ClickStep()])
+    window.macro_status_label.setText("idle")
+    before = window.macro_runner.snapshot()
+    window.request_macro_stop()
+    after = window.macro_runner.snapshot()
+    assert after.last_stop_reason is before.last_stop_reason
+    assert window.macro_status_label.text() == "idle"
+
+    window.request_macro_run()
+    qtbot.waitUntil(lambda: window.macro_runner.snapshot().is_running, timeout=3000)
+    thread = window.macro_runner._thread
+    window.request_macro_run()
+    assert window.macro_runner._thread is thread
+    window.request_macro_stop()
+    assert wait_until(lambda: window.macro_runner.snapshot().state.value == "stopped")
+    assert mouse.count == 0
+
+
+def test_macro_request_run_with_no_steps_shows_status(rig):
+    _, _, window = rig
+    window._set_macro_steps(())
+    window.macro_status_label.setText("")
+    window.request_macro_run()
+    assert not window.macro_runner.snapshot().is_running
+    assert window.macro_status_label.text() != ""
 
 
 def test_keyboard_accessible_names(rig):
@@ -339,7 +386,11 @@ def test_macro_dry_run_never_clicks(rig, qtbot):
 
 
 def test_macro_running_step_is_highlighted(rig, qtbot):
+    from steadyclick.ui.theme import theme_tokens
+
     mouse, clicker, window = rig
+    window.set_config(AppConfig(theme="light"))
+    expected = theme_tokens(False)["row_running_bg"].lower()
     window.advanced_section.set_expanded(True)
     dialog = _open_builder(window)
     dialog.add_click_button.click()
@@ -351,12 +402,102 @@ def test_macro_running_step_is_highlighted(rig, qtbot):
 
     def _delay_highlighted():
         item = window.macro_step_list.item(1)
-        return item is not None and item.background().color().name() == "#d9f0e9"
+        return item is not None and item.background().color().name() == expected
 
     # During the 600 ms delay step (index 1) its row is highlighted via
     # background (not selection, so it never fights the user's selection).
     qtbot.waitUntil(_delay_highlighted, timeout=3000)
     window.macro_runner.panic_stop()
+
+
+def test_running_row_highlight_uses_theme_tokens_for_dark_and_contrast(rig):
+    from steadyclick.core.macro import ClickStep
+    from steadyclick.ui.theme import theme_tokens
+
+    _, _, window = rig
+    window.set_config(AppConfig(theme="dark"))
+    window._set_macro_steps([ClickStep(), ClickStep()])
+    window._highlight_running_row(0)
+    assert (
+        window.macro_step_list.item(0).background().color().name()
+        == theme_tokens(True)["row_running_bg"].lower()
+    )
+    assert window.macro_step_list.item(1).background().style() == Qt.BrushStyle.NoBrush
+
+    window.set_config(AppConfig(theme="contrast"))
+    assert window.macro_step_list.item(0).background().style() == Qt.BrushStyle.NoBrush
+
+
+def test_macro_status_state_property_tracks_lifecycle(rig, qtbot):
+    from steadyclick.core.macro import ClickStep, DelayStep
+
+    mouse, _, window = rig
+    label = window.macro_status_label
+    assert label.objectName() == "macroStatus"
+    assert label.accessibleName() == "Macro status"
+    assert label.property("macroState") == "idle"
+
+    window._set_macro_steps([DelayStep(5000), ClickStep()])
+    window.macro_run_button.click()
+    qtbot.waitUntil(lambda: label.property("macroState") == "running", timeout=3000)
+    assert label.text().startswith("Running:")
+    assert window.macro_run_button.isEnabled() is False
+    assert window.macro_dry_run_button.isEnabled() is False
+    assert window.macro_stop_button.isEnabled() is True
+
+    window.macro_stop_button.click()
+    assert wait_until(lambda: window.macro_runner.snapshot().state.value == "stopped")
+    qtbot.waitUntil(lambda: label.property("macroState") == "idle", timeout=3000)
+    assert window.macro_run_button.isEnabled() is True
+    assert window.macro_dry_run_button.isEnabled() is True
+    assert window.macro_stop_button.isEnabled() is False
+    assert mouse.count == 0
+
+
+def test_macro_dry_run_status_uses_dry_run_state(rig, qtbot):
+    from steadyclick.core.macro import ClickStep, DelayStep
+
+    _, _, window = rig
+    window._set_macro_steps([DelayStep(5000), ClickStep()])
+    window.macro_dry_run_button.click()
+    qtbot.waitUntil(
+        lambda: window.macro_status_label.property("macroState") == "dry_run", timeout=3000
+    )
+    assert window.macro_status_label.text().startswith("Dry run:")
+    window.macro_stop_button.click()
+    assert wait_until(lambda: window.macro_runner.snapshot().state.value == "stopped")
+
+
+def test_macro_status_error_state_and_message(rig, monkeypatch):
+    from steadyclick.core.macro import MacroSnapshot, MacroState
+    from steadyclick.core.state import StopReason
+
+    _, _, window = rig
+    snap = MacroSnapshot(
+        state=MacroState.ERROR,
+        step_index=0,
+        loops_done=0,
+        steps_done=1,
+        elapsed_ms=10,
+        last_stop_reason=StopReason.ERROR,
+        last_error="screen capture failed",
+    )
+    monkeypatch.setattr(window.macro_runner, "snapshot", lambda: snap)
+    window._update_macro_status()
+    assert window.macro_status_label.property("macroState") == "error"
+    assert "screen capture failed" in window.macro_status_label.text()
+
+
+def test_macro_status_cache_skips_redundant_updates(rig, monkeypatch):
+    _, _, window = rig
+    window._update_macro_status()
+    calls = []
+    monkeypatch.setattr(
+        window, "_set_macro_status", lambda text, state: calls.append((text, state))
+    )
+    window._update_macro_status()
+    window._update_macro_status()
+    assert calls == []
 
 
 def test_icon_controls_have_accessible_names(rig, qtbot):
@@ -625,7 +766,7 @@ def test_trial_five_clicks_bounds_and_restores_limits(rig, qtbot):
     mouse, clicker, window = rig
     window.interval_spin.setValue(50)
     window.duration_check.setChecked(True)
-    window.duration_spin.setValue(30)
+    window.duration_spin.setValue(30_000)
     window.clicks_check.setChecked(True)
     window.clicks_spin.setValue(42)
 
@@ -638,7 +779,7 @@ def test_trial_five_clicks_bounds_and_restores_limits(rig, qtbot):
     assert mouse.count == 5
     # Prior limit fields restored after the trial (on the GUI poll timer).
     qtbot.waitUntil(lambda: window.clicks_spin.value() == 42, timeout=3000)
-    assert window.duration_spin.value() == 30
+    assert window.duration_spin.value() == 30_000
     assert window.clicks_check.isChecked() is True
 
 
@@ -776,6 +917,42 @@ def test_library_star_and_folder_buttons(rig, qtbot, monkeypatch):
     folder_btn = next(b for b in beta_card.findChildren(QPushButton) if b.text() == "Folder…")
     folder_btn.click()
     assert window.macro_store.metadata("beta").folder == "Trips"
+
+
+def test_library_cards_use_plain_text_and_checkable_favorite(rig):
+    _, _, window = rig
+    window.tabs.setCurrentIndex(1)
+    _seed_library(window)
+
+    def _emoji_like(text: str) -> bool:
+        return any(ord(ch) >= 0x2600 for ch in text)
+
+    combo_texts = [
+        window.macro_folder_combo.itemText(i) for i in range(window.macro_folder_combo.count())
+    ]
+    assert combo_texts == ["All macros", "Favorites", "Recent", "Work"]
+    assert not any(_emoji_like(text) for text in combo_texts)
+
+    cards = [c for c in window.findChildren(QFrame) if c.property("profileName")]
+    for card in cards:
+        texts = [b.text() for b in card.findChildren(QPushButton)]
+        texts += [label.text() for label in card.findChildren(QLabel)]
+        assert not any(_emoji_like(text) for text in texts), texts
+        assert not any("★" in text or "☆" in text or "📁" in text for text in texts)
+
+    alpha_card = next(c for c in cards if c.property("profileName") == "alpha")
+    fav = next(
+        b for b in alpha_card.findChildren(QPushButton) if b.accessibleName() == "Favorite alpha"
+    )
+    assert fav.isCheckable() and fav.isChecked() is True
+    assert fav.text() == "Favorite"
+    assert "Checked" in fav.accessibleDescription()
+    assert "Remove" in fav.toolTip()
+    load_btn = next(b for b in alpha_card.findChildren(QPushButton) if b.text() == "Load")
+    assert load_btn.accessibleName() == "Load alpha"
+    delete_btn = next(b for b in alpha_card.findChildren(QPushButton) if b.text() == "Delete")
+    assert delete_btn.accessibleName() == "Delete alpha"
+    assert "Work" in " ".join(label.text() for label in alpha_card.findChildren(QLabel))
 
 
 def test_recording_flow_inserts_steps_into_builder(rig, qtbot):
