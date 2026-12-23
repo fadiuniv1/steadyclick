@@ -477,3 +477,10 @@ generalises.
 - Reviewed runbook queue and current code/docs: recording Phase A (core/UI/polish), key chords/hold (ChordStep), and macro organization (search/multi-select/sections/templates/favorites/folder modes) are already shipped. No clearly unfinished roadmap item remained without inventing scope.
 - Lesson: keep the runbook queue pruned as items ship; stale queue entries create ambiguity for unattended runs.
 - Concrete automation improvement: add a "shipped" marker/date next to each runbook queue item when completed so the weekly automation can deterministically detect queue exhaustion.
+
+
+## 2026-12-23 - v4: macro hotkeys, duration units, UI polish (1.23.0)
+- run: task=macro-hotkeys-duration-polish commit=6bb1d25 tests=332 failures=none next=weekly-automation
+- Shipped default F10/F11 macro run/stop hotkeys (remappable, additive config persistence, duplicate validation, hold-hotkey rebind rollback), ms/s/min/h and compound/colon duration input with per-field defaults and unchanged hard caps, and UI polish (theme-token running highlight and disabled/pressed/checked/macro-state styles, accessible macro status with cached repaint key, plain text instead of emoji structural icons, checkable Favorite buttons, binding-driven hints/tooltips, GUI-thread bridge marshaling for hotkey UI actions).
+- Lesson: when adding default global hotkeys, every HotkeyManager caller (GUI and CLI callback maps) must supply the new actions or registration raises; verify compatibility paths beyond the app controller. Also, CSS theme-token tests and widget tests should assert semantic tokens rather than hardcoded hex values so light/dark/contrast parity is enforced.
+- Concrete automation improvement: include a checklist step to audit all HotkeyManager construction sites when extending HotkeyBindings, and keep new palette-dependent widget states behind pure theme_tokens helpers so tests can validate them headlessly.
