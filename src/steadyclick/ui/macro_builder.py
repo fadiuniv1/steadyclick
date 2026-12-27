@@ -429,7 +429,7 @@ class MacroBuilderDialog(QDialog):
         self.add_fixed_button = self._small_button("Fixed click", "builderAddFixed")
         self.add_fixed_button.setToolTip("Add a click at fixed screen coordinates")
         self.add_fixed_button.clicked.connect(lambda: self._gallery_add(ClickStep(x=0, y=0)))
-        self.add_find_button = self._small_button("Find color", "builderAddFind")
+        self.add_find_button = self._small_button("Pixel search", "builderAddFind")
         self.add_find_button.setToolTip("Add a step that clicks when a colour appears")
         self.add_find_button.clicked.connect(
             lambda: self._gallery_add(
@@ -452,9 +452,9 @@ class MacroBuilderDialog(QDialog):
         self.add_chord_button.setToolTip("Add a key combination with a hold time")
         self.add_chord_button.setAccessibleName("Add chord step")
         self.add_chord_button.clicked.connect(lambda: self._gallery_add(ChordStep()))
-        self.add_image_button = self._small_button("Find image", "builderAddImage")
-        self.add_image_button.setToolTip("Find a template image on screen, then click it")
-        self.add_image_button.setAccessibleName("Add find image step")
+        self.add_image_button = self._small_button("Image search", "builderAddImage")
+        self.add_image_button.setToolTip("Image search: find an image on screen and click it.")
+        self.add_image_button.setAccessibleName("Add image search step")
         self.add_image_button.clicked.connect(lambda: self._gallery_add(ImageMatchStep()))
         gallery = [
             (self.add_click_button, self.add_fixed_button, self.add_find_button),
@@ -486,10 +486,10 @@ class MacroBuilderDialog(QDialog):
             lambda: self._insert_template("repeat_fixed")
         )
         self.template_find_image_button = self._small_button(
-            "Find image + click", "builderTplFindImage"
+            "Image search + click", "builderTplFindImage"
         )
         self.template_find_image_button.setToolTip(
-            "Insert a find image step (pick a template in the Find tab after inserting)"
+            "Insert an image search step (pick a template image after inserting)"
         )
         self.template_find_image_button.clicked.connect(lambda: self._insert_template("find_image"))
         template_row.addWidget(self.template_click3_button)

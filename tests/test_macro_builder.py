@@ -719,7 +719,7 @@ def test_builder_empty_steps_shows_guidance_hint(qtbot, tmp_path):
 def test_builder_add_step_group_promotes_chord_and_find_image(builder):
     dialog, *_ = builder
     assert dialog.add_chord_button.accessibleName() == "Add chord step"
-    assert dialog.add_image_button.accessibleName() == "Add find image step"
+    assert dialog.add_image_button.accessibleName() == "Add image search step"
 
 
 def test_builder_template_buttons_have_plain_language_names(builder):
@@ -728,7 +728,7 @@ def test_builder_template_buttons_have_plain_language_names(builder):
         dialog.template_click3_button: "Insert 3 click steps",
         dialog.template_wait_find_button: "Wait then find a color and click it",
         dialog.template_repeat_fixed_button: "Repeat a fixed click 10 times",
-        dialog.template_find_image_button: "Insert a find image step",
+        dialog.template_find_image_button: "Insert an image search step",
     }
     for button, phrase in tooltips.items():
         tooltip = button.toolTip() or ""

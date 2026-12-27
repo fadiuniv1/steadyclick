@@ -537,7 +537,7 @@ class MainWindow(QMainWindow):
         # Quick image finder (uses the same screen/template matching as macros).
         img_row = QFrame(self, objectName="statCard")
         img_layout = QVBoxLayout(img_row)
-        img_title = QLabel("Find image on screen", self, objectName="sectionLabel")
+        img_title = QLabel("Image search", self, objectName="sectionLabel")
         img_hint = QLabel(
             "Pick a template image, then test-find it in a screen region. Useful for verifying image-step matching.",
             self,
@@ -554,7 +554,7 @@ class MainWindow(QMainWindow):
         self.find_image_test_button = QPushButton(
             "Test find", self, objectName="findImageTestButton"
         )
-        self.find_image_test_button.setAccessibleName("Test find image")
+        self.find_image_test_button.setAccessibleName("Test image search")
         self.find_image_test_button.setToolTip(
             "Search the selected screen region for the template image."
         )
@@ -602,7 +602,7 @@ class MainWindow(QMainWindow):
         self.macro_edit_button = QPushButton("Edit", self, objectName="macroEditButton")
         self.macro_edit_button.setMinimumHeight(36)
         self.macro_edit_button.setToolTip(
-            "Open the Macro Builder to add, edit, reorder, and find colors."
+            "Open the Macro Builder to record, edit, and add image/pixel search steps."
         )
         self.macro_edit_button.clicked.connect(self._open_macro_builder)
         self.macro_run_button = QPushButton("Play", self, objectName="macroRunButton")
