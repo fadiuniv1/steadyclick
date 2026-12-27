@@ -446,9 +446,11 @@ class MacroBuilderDialog(QDialog):
         self.add_section_button.clicked.connect(self._add_section_step)
         self.add_chord_button = self._small_button("Chord", "builderAddChord")
         self.add_chord_button.setToolTip("Add a key combination with a hold time")
+        self.add_chord_button.setAccessibleName("Add chord step")
         self.add_chord_button.clicked.connect(lambda: self._gallery_add(ChordStep()))
         self.add_image_button = self._small_button("Find image", "builderAddImage")
         self.add_image_button.setToolTip("Find a template image on screen, then click it")
+        self.add_image_button.setAccessibleName("Add find image step")
         self.add_image_button.clicked.connect(lambda: self._gallery_add(ImageMatchStep()))
         gallery = [
             (self.add_click_button, self.add_fixed_button, self.add_find_button),
@@ -465,14 +467,17 @@ class MacroBuilderDialog(QDialog):
         layout.addWidget(templates_title)
         template_row = QHBoxLayout()
         self.template_click3_button = self._small_button("Click x3", "builderTplClick3")
+        self.template_click3_button.setToolTip("Insert 3 click steps")
         self.template_click3_button.clicked.connect(lambda: self._insert_template("click3"))
         self.template_wait_find_button = self._small_button(
             "Wait -> find + click", "builderTplWaitFind"
         )
+        self.template_wait_find_button.setToolTip("Wait then find a color and click it")
         self.template_wait_find_button.clicked.connect(lambda: self._insert_template("wait_find"))
         self.template_repeat_fixed_button = self._small_button(
             "Repeat fixed x10", "builderTplRepeatFixed"
         )
+        self.template_repeat_fixed_button.setToolTip("Repeat a fixed click 10 times")
         self.template_repeat_fixed_button.clicked.connect(
             lambda: self._insert_template("repeat_fixed")
         )
@@ -480,7 +485,7 @@ class MacroBuilderDialog(QDialog):
             "Find image + click", "builderTplFindImage"
         )
         self.template_find_image_button.setToolTip(
-            "Insert an image-match step (pick a template in the Find tab after inserting)"
+            "Insert a find image step (pick a template in the Find tab after inserting)"
         )
         self.template_find_image_button.clicked.connect(lambda: self._insert_template("find_image"))
         template_row.addWidget(self.template_click3_button)
