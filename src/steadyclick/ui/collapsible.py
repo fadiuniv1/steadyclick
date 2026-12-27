@@ -34,6 +34,9 @@ class CollapsibleSection(QWidget):
         arrow = "▾" if self.is_expanded() else "▸"
         self.header_button.setText(f"{arrow}  {self._title}")
 
+    def title(self) -> str:
+        return self._title
+
     def is_expanded(self) -> bool:
         return self.content.isVisible() if self.isVisible() else self._expanded
 

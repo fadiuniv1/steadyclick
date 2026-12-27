@@ -127,3 +127,21 @@ def test_settings_tabs_have_guidance(dialog):
     for name in ("hotkeysPageGuidance", "appearancePageGuidance", "behaviorPageGuidance"):
         labels = [w for w in dialog.findChildren(QLabel) if w.objectName() == name]
         assert labels, f"missing {name}"
+
+
+def test_settings_hotkeys_has_single_guidance_label(dialog):
+    from PySide6.QtWidgets import QLabel
+
+    labels = [
+        w for w in dialog.findChildren(QLabel) if "key combination" in (w.text() or "").lower()
+    ]
+    assert len(labels) == 1
+
+
+def test_settings_capture_buttons_have_action_names(dialog):
+    name = dialog._record_buttons["toggle"].accessibleName()
+    assert name.startswith("Capture ")
+    assert "hotkey" in name.lower()
+    # includes the action label, not a generic bare "Capture"
+    assert "Start" in name
+    assert dialog._record_buttons["toggle"].toolTip()

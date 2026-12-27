@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.25.1
+
+- **Novice UI papercuts (round 2):** removed duplicate hotkeys guidance
+  in Settings and gave each Capture button an action-specific accessible
+  name/tooltip; the main Macros step list now shows a "No steps yet"
+  hint when empty; the Advanced tab's inner section is renamed to
+  "Safety & tools" (no double "Advanced" label) and the image-find
+  buttons now have accessible names/tooltips; macro step Remove/Clear
+  buttons also have accessible names/tooltips.
+
 ## 1.25.0
 
 - **Novice UI redesign:** the Builder shows a "No steps yet" guidance

@@ -1011,3 +1011,24 @@ def test_main_window_macros_tab_empty_hint(rig):
     labels = [w for w in window.findChildren(QLabel) if w.objectName() == "macroEmptyHint"]
     assert labels
     assert "No macros yet" in labels[0].text()
+
+
+def test_macro_step_list_shows_empty_hint(rig):
+    mouse, clicker, window = rig
+    labels = [w for w in window.findChildren(QLabel) if w.objectName() == "macroStepsEmptyHint"]
+    assert labels
+    assert "No steps yet" in labels[0].text()
+    assert not labels[0].isHidden()
+
+
+def test_advanced_inner_section_not_double_labeled(rig):
+    _, _, window = rig
+    assert window.advanced_section.title() != "Advanced"
+
+
+def test_find_image_buttons_have_accessible_names(rig):
+    _, _, window = rig
+    assert window.find_image_pick_button.accessibleName()
+    assert window.find_image_test_button.accessibleName()
+    assert window.find_image_pick_button.toolTip()
+    assert window.find_image_test_button.toolTip()

@@ -63,8 +63,12 @@ class SettingsDialog(QDialog):
         self.tabs.addTab(self.hotkeys_page, "Hotkeys")
         self.tabs.addTab(self.appearance_page, "Appearance")
         self.tabs.addTab(self.behavior_page, "Behavior")
-        hotkeys_guidance = QLabel("Choose a key combination for each action.", self)
+        hotkeys_guidance = QLabel(
+            "Choose a key combination for each action. SteadyClick checks for duplicates before anything is applied.",
+            self,
+        )
         hotkeys_guidance.setObjectName("hotkeysPageGuidance")
+        hotkeys_guidance.setWordWrap(True)
         hotkeys_layout.addWidget(hotkeys_guidance)
         appearance_guidance = QLabel("Theme, text size, density, and font.", self)
         appearance_guidance.setObjectName("appearancePageGuidance")
@@ -73,13 +77,6 @@ class SettingsDialog(QDialog):
         behavior_guidance.setObjectName("behaviorPageGuidance")
         behavior_layout.addWidget(behavior_guidance)
         root.addWidget(self.tabs)
-        intro = QLabel(
-            "Choose a key combination for each action. SteadyClick checks for "
-            "duplicates before anything is applied.",
-            self,
-        )
-        intro.setWordWrap(True)
-        hotkeys_layout.addWidget(intro)
 
         form = QFormLayout()
         for action, label in ACTIONS:
@@ -90,6 +87,8 @@ class SettingsDialog(QDialog):
             edit.setMinimumWidth(200)
             capture = QPushButton("Capture", self)
             capture.setCheckable(True)
+            capture.setAccessibleName(f"Capture {label} hotkey")
+            capture.setToolTip(f"Capture a new hotkey for {label}")
             capture.clicked.connect(lambda _checked=False, e=edit: e.start_recording())
             edit.recording_changed.connect(lambda recording, b=capture: b.setChecked(recording))
             edit.captured.connect(lambda _spec: self._validate())

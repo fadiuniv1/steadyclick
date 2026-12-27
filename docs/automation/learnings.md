@@ -504,3 +504,10 @@ generalises.
 - Shipped: automation queue rule now scans `docs/superpowers/plans/*.md` for the first unchecked task box (runbook + prompt-v3); Builder shows a "No steps yet" guidance hint; chord/find image add buttons got accessible names and template buttons got plain-language tooltips (they were already in the Add step group); advanced Find options moved into a CollapsibleSection with a guided capture hint; selected step shows a summary (step.describe()) and Move/Fixed pages explain X/Y fields; Settings Behavior tab now owns click feedback/reduce motion and each settings tab has a guidance label; MainWindow Macros tab shows a "No macros yet" hint.
 - Lesson: verify plan assumptions against the code before implementing (chord/find image were already in the gallery; the real gap was names/tooltips). Also plan-expected summary text must match the actual `describe()` output.
 - Concrete automation improvement: add a plan-authoring/check step that confirms the "gap" exists in code before writing the RED test, to avoid speculative tests.
+
+## 2026-12-28 - novice UI papercuts round 2 (1.25.1)
+- run: task=novice-ui-papercuts-round2 commit=1.25.1 tests=full-suite-pass failures=none next=weekly-automation
+- Shipped: deduped Settings hotkeys guidance (single word-wrapped label) and gave each Capture button an action-specific accessible name/tooltip; added "No steps yet" empty-state hint to main Macros step list (visibility synced in refresh); renamed Advanced tab inner collapsible from "Advanced" to "Safety & tools"; added accessible names/tooltips to image-find pick/test buttons and macro Remove/Clear buttons.
+- Lesson: CollapsibleSection had no public title accessor; adding a tiny 	itle() getter kept the test clean. PySide6 isVisible() can be false before show in tests; assert 
+ot isHidden() for construction-time visibility intent.
+- Concrete automation improvement: include a small a11y-name/tooltip checklist for any new QPushButton added to main/settings dialogs.

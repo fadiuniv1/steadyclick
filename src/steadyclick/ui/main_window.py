@@ -472,7 +472,7 @@ class MainWindow(QMainWindow):
         return frame
 
     def _build_advanced(self) -> CollapsibleSection:
-        self.advanced_section = CollapsibleSection("Advanced", expanded=False, parent=self)
+        self.advanced_section = CollapsibleSection("Safety & tools", expanded=False, parent=self)
         section = self.advanced_section
 
         safety_note = QLabel("", self, objectName="sectionHint")
@@ -548,9 +548,15 @@ class MainWindow(QMainWindow):
         self.find_image_pick_button = QPushButton(
             "Pick template image...", self, objectName="findImagePickButton"
         )
+        self.find_image_pick_button.setAccessibleName("Pick template image")
+        self.find_image_pick_button.setToolTip("Choose the image to search for on screen.")
         self.find_image_pick_button.clicked.connect(self._on_find_image_pick)
         self.find_image_test_button = QPushButton(
             "Test find", self, objectName="findImageTestButton"
+        )
+        self.find_image_test_button.setAccessibleName("Test find image")
+        self.find_image_test_button.setToolTip(
+            "Search the selected screen region for the template image."
         )
         self.find_image_test_button.clicked.connect(self._on_find_image)
         self.find_image_test_button.setEnabled(False)
@@ -605,13 +611,24 @@ class MainWindow(QMainWindow):
         self.macro_step_list.setDefaultDropAction(Qt.DropAction.MoveAction)
         self.macro_step_list.model().rowsMoved.connect(lambda *_a: self._macro_sync_from_list())
         layout.addWidget(self.macro_step_list)
+        self.macro_steps_empty_hint = QLabel(
+            "No steps yet - use 'Edit macro…' to add steps.",
+            self,
+            objectName="macroStepsEmptyHint",
+        )
+        self.macro_steps_empty_hint.setWordWrap(True)
+        layout.addWidget(self.macro_steps_empty_hint)
 
         row2 = QHBoxLayout()
         self.macro_remove_step = QPushButton("Remove selected", self, objectName="macroRemoveStep")
         self.macro_remove_step.setMinimumHeight(32)
+        self.macro_remove_step.setAccessibleName("Remove selected step")
+        self.macro_remove_step.setToolTip("Remove the selected step from the macro")
         self.macro_remove_step.clicked.connect(self._macro_remove_step)
         self.macro_clear = QPushButton("Clear", self, objectName="macroClear")
         self.macro_clear.setMinimumHeight(32)
+        self.macro_clear.setAccessibleName("Clear macro steps")
+        self.macro_clear.setToolTip("Remove all steps from the current macro")
         self.macro_clear.clicked.connect(self._macro_clear_steps)
         loops_label = QLabel("Repeat", self)
         self.macro_loops_spin = QSpinBox(self, objectName="macroLoopsSpin")
@@ -835,6 +852,8 @@ class MainWindow(QMainWindow):
             self.macro_step_list.addItem(item)
         if select_row is not None and 0 <= select_row < len(self._macro_steps):
             self.macro_step_list.setCurrentRow(select_row)
+        if hasattr(self, "macro_steps_empty_hint"):
+            self.macro_steps_empty_hint.setVisible(not self._macro_steps)
         self._macro_on_selection_changed()
 
     def _macro_sync_from_list(self) -> None:
