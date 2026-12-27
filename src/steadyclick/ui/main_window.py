@@ -1073,12 +1073,22 @@ class MainWindow(QMainWindow):
 
     def _macro_delete_profile(self, profile_name: str | None = None) -> None:
         name = profile_name or self.macro_profile_combo.currentText()
-        if name and self.macro_store.delete(name):
+        if not name or self.macro_store.get(name) is None:
+            self._show_macro_message("No profile selected to delete.", "error")
+            return
+        answer = QMessageBox.question(
+            self,
+            "Delete profile?",
+            f"Delete saved profile '{name}'? This cannot be undone.",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        if answer != QMessageBox.StandardButton.Yes:
+            return
+        if self.macro_store.delete(name):
             self._macro_refresh_profiles()
             self._refresh_macro_library()
             self._show_macro_message(f"Deleted profile '{name}'.")
-        else:
-            self._show_macro_message("No profile selected to delete.", "error")
 
     def _pick_region(self) -> tuple[int, int, int, int] | None:
         dialog = RegionPickerDialog(parent=self)
@@ -1094,6 +1104,18 @@ class MainWindow(QMainWindow):
             self._macro_refresh_list(select_row=select)
 
     def _macro_clear_steps(self) -> None:
+        if not self._macro_steps:
+            self._macro_refresh_list()
+            return
+        answer = QMessageBox.question(
+            self,
+            "Clear macro steps?",
+            "Remove all steps from the current macro? This cannot be undone.",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        if answer != QMessageBox.StandardButton.Yes:
+            return
         self._macro_steps.clear()
         self._macro_refresh_list()
 

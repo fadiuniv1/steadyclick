@@ -328,9 +328,12 @@ def _builder_add_click_delay(window, delay_ms=250):
     return dialog
 
 
-def test_macro_panel_add_remove_clear(rig, qtbot):
+def test_macro_panel_add_remove_clear(rig, qtbot, monkeypatch):
     _, _, window = rig
+    from PySide6.QtWidgets import QMessageBox
     from steadyclick.core.macro import DelayStep
+
+    monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: QMessageBox.StandardButton.Yes)
 
     _builder_add_click_delay(window, delay_ms=250)
     steps = window.macro_steps()
@@ -714,9 +717,12 @@ def test_edit_hotkeys_button_emits_settings(rig, qtbot):
     assert seen == [True]
 
 
-def test_macro_profile_save_and_load(rig, qtbot, tmp_path):
+def test_macro_profile_save_and_load(rig, qtbot, tmp_path, monkeypatch):
     mouse, clicker, window = rig
+    from PySide6.QtWidgets import QMessageBox
     from steadyclick.core.profiles import MacroStore
+
+    monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: QMessageBox.StandardButton.Yes)
 
     _builder_add_click_delay(window, delay_ms=300)
     window.macro_loops_spin.setValue(3)
@@ -737,8 +743,12 @@ def test_macro_profile_save_and_load(rig, qtbot, tmp_path):
     assert MacroStore(tmp_path / "macros.json").get("greeting").loops == 3
 
 
-def test_macro_profile_overwrite_and_delete(rig, qtbot):
+def test_macro_profile_overwrite_and_delete(rig, qtbot, monkeypatch):
     _, _, window = rig
+    from PySide6.QtWidgets import QMessageBox
+
+    monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: QMessageBox.StandardButton.Yes)
+
     _builder_add_click_delay(window)
     window.macro_name_edit.setText("demo")
     window.macro_save_button.click()
@@ -1040,3 +1050,42 @@ def test_macros_tab_shows_record_edit_play_hint(rig):
     assert labels
     text = labels[0].text().lower()
     assert "record" in text and "edit" in text and "play" in text
+
+
+def test_clear_steps_asks_for_confirmation(rig, monkeypatch):
+    _, _, window = rig
+    from PySide6.QtWidgets import QMessageBox
+
+    _builder_add_click_delay(window)
+    called = {}
+
+    def fake_question(*a, **k):
+        called["asked"] = True
+        return QMessageBox.StandardButton.No
+
+    monkeypatch.setattr(QMessageBox, "question", fake_question)
+    window._macro_clear_steps()
+    assert called.get("asked") is True
+    assert len(window.macro_steps()) == 2
+
+
+def test_delete_profile_asks_for_confirmation(rig, monkeypatch):
+    _, _, window = rig
+    from PySide6.QtWidgets import QMessageBox
+
+    _builder_add_click_delay(window)
+    window.macro_name_edit.setText("demo")
+    window.macro_save_button.click()
+    assert window.macro_store.list_names() == ["demo"]
+    window.macro_profile_combo.setCurrentText("demo")
+
+    called = {}
+
+    def fake_question(*a, **k):
+        called["asked"] = True
+        return QMessageBox.StandardButton.No
+
+    monkeypatch.setattr(QMessageBox, "question", fake_question)
+    window._macro_delete_profile()
+    assert called.get("asked") is True
+    assert window.macro_store.list_names() == ["demo"]
