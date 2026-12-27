@@ -604,6 +604,15 @@ class MainWindow(QMainWindow):
         header.addWidget(self.macro_edit_button)
         layout.addLayout(header)
 
+        how_hint = QLabel(
+            "How it works: Record or Edit steps, then Play. Use Dry run to test safely.",
+            self,
+            objectName="macroHowItWorksHint",
+        )
+        how_hint.setWordWrap(True)
+        self.macro_how_it_works_hint = how_hint
+        layout.addWidget(how_hint)
+
         self.macro_step_list = QListWidget(self, objectName="macroStepList")
         self.macro_step_list.setAccessibleName("Macro steps")
         self.macro_step_list.setMaximumHeight(110)

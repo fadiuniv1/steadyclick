@@ -1032,3 +1032,11 @@ def test_find_image_buttons_have_accessible_names(rig):
     assert window.find_image_test_button.accessibleName()
     assert window.find_image_pick_button.toolTip()
     assert window.find_image_test_button.toolTip()
+
+
+def test_macros_tab_shows_record_edit_play_hint(rig):
+    _, _, window = rig
+    labels = [w for w in window.findChildren(QLabel) if w.objectName() == "macroHowItWorksHint"]
+    assert labels
+    text = labels[0].text().lower()
+    assert "record" in text and "edit" in text and "play" in text
