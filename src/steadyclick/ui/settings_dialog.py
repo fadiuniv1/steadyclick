@@ -63,6 +63,15 @@ class SettingsDialog(QDialog):
         self.tabs.addTab(self.hotkeys_page, "Hotkeys")
         self.tabs.addTab(self.appearance_page, "Appearance")
         self.tabs.addTab(self.behavior_page, "Behavior")
+        hotkeys_guidance = QLabel("Choose a key combination for each action.", self)
+        hotkeys_guidance.setObjectName("hotkeysPageGuidance")
+        hotkeys_layout.addWidget(hotkeys_guidance)
+        appearance_guidance = QLabel("Theme, text size, density, and font.", self)
+        appearance_guidance.setObjectName("appearancePageGuidance")
+        appearance_layout.addWidget(appearance_guidance)
+        behavior_guidance = QLabel("Tray behavior, click feedback, and motion.", self)
+        behavior_guidance.setObjectName("behaviorPageGuidance")
+        behavior_layout.addWidget(behavior_guidance)
         root.addWidget(self.tabs)
         intro = QLabel(
             "Choose a key combination for each action. SteadyClick checks for "
@@ -146,14 +155,14 @@ class SettingsDialog(QDialog):
             parent=self,
         )
         self.click_feedback_check.setChecked(click_feedback)
-        appearance_layout.addWidget(self.click_feedback_check)
+        behavior_layout.addWidget(self.click_feedback_check)
         self.reduce_motion_check = QCheckBox(
             "Reduce motion (disable pulse/animation)",
             objectName="reduceMotionCheck",
             parent=self,
         )
         self.reduce_motion_check.setChecked(reduce_motion)
-        appearance_layout.addWidget(self.reduce_motion_check)
+        behavior_layout.addWidget(self.reduce_motion_check)
 
         reset_button = QPushButton("Reset hotkeys and settings to defaults", self)
         reset_button.clicked.connect(self._reset_defaults)

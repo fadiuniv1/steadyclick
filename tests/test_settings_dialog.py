@@ -110,3 +110,20 @@ def test_recorder_captures_key_press(qtbot):
     edit.keyPressEvent(event)
     assert edit.value() == "F9"
     assert not edit.recording
+
+
+def test_behavior_tab_contains_visibility_and_motion_controls(dialog):
+    from PySide6.QtWidgets import QCheckBox
+
+    assert dialog.behavior_page.findChild(QCheckBox, "clickFeedbackCheck") is not None
+    assert dialog.behavior_page.findChild(QCheckBox, "reduceMotionCheck") is not None
+    assert dialog.appearance_page.findChild(QCheckBox, "clickFeedbackCheck") is None
+    assert dialog.appearance_page.findChild(QCheckBox, "reduceMotionCheck") is None
+
+
+def test_settings_tabs_have_guidance(dialog):
+    from PySide6.QtWidgets import QLabel
+
+    for name in ("hotkeysPageGuidance", "appearancePageGuidance", "behaviorPageGuidance"):
+        labels = [w for w in dialog.findChildren(QLabel) if w.objectName() == name]
+        assert labels, f"missing {name}"
