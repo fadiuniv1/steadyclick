@@ -591,23 +591,46 @@ class MainWindow(QMainWindow):
         layout.setContentsMargins(0, 4, 0, 0)
         layout.setSpacing(6)
 
-        header = QHBoxLayout()
-        title = QLabel("Macro steps", self, objectName="sectionLabel")
+        title = QLabel("Macro", self, objectName="sectionLabel")
+        layout.addWidget(title)
+
+        toolbar = QHBoxLayout()
         self.macro_record_button = QPushButton("Record", self, objectName="macroRecordButton")
-        self.macro_record_button.setMinimumHeight(32)
+        self.macro_record_button.setMinimumHeight(36)
         self.macro_record_button.setToolTip("Record clicks and keys into macro steps.")
         self.macro_record_button.clicked.connect(self._on_macro_record)
-        self.macro_edit_button = QPushButton("Edit macro…", self, objectName="macroEditButton")
-        self.macro_edit_button.setMinimumHeight(32)
+        self.macro_edit_button = QPushButton("Edit", self, objectName="macroEditButton")
+        self.macro_edit_button.setMinimumHeight(36)
         self.macro_edit_button.setToolTip(
             "Open the Macro Builder to add, edit, reorder, and find colors."
         )
         self.macro_edit_button.clicked.connect(self._open_macro_builder)
-        header.addWidget(title)
-        header.addStretch(1)
-        header.addWidget(self.macro_record_button)
-        header.addWidget(self.macro_edit_button)
-        layout.addLayout(header)
+        self.macro_run_button = QPushButton("Play", self, objectName="macroRunButton")
+        self.macro_run_button.setMinimumHeight(36)
+        self.macro_run_button.setToolTip("Play the macro steps.")
+        self.macro_run_button.clicked.connect(lambda _checked=False: self._on_macro_run())
+        self.macro_stop_button = QPushButton("Stop", self, objectName="macroStopButton")
+        self.macro_stop_button.setMinimumHeight(36)
+        self.macro_stop_button.setToolTip("Stop the macro.")
+        self.macro_stop_button.clicked.connect(self._on_macro_stop)
+        self.macro_dry_run_button = QPushButton("Dry run", self, objectName="macroDryRunButton")
+        self.macro_dry_run_button.setMinimumHeight(36)
+        self.macro_dry_run_button.setToolTip(
+            "Rehearse the macro without clicking or pressing keys."
+        )
+        self.macro_dry_run_button.clicked.connect(
+            lambda _checked=False: self._on_macro_run(dry_run=True)
+        )
+        for btn in (
+            self.macro_record_button,
+            self.macro_edit_button,
+            self.macro_run_button,
+            self.macro_stop_button,
+        ):
+            toolbar.addWidget(btn)
+        toolbar.addStretch(1)
+        toolbar.addWidget(self.macro_dry_run_button)
+        layout.addLayout(toolbar)
 
         how_hint = QLabel(
             "How it works: Record or Edit steps, then Play. Use Dry run to test safely.",
@@ -620,7 +643,7 @@ class MainWindow(QMainWindow):
 
         self.macro_step_list = QListWidget(self, objectName="macroStepList")
         self.macro_step_list.setAccessibleName("Macro steps")
-        self.macro_step_list.setMaximumHeight(110)
+        self.macro_step_list.setMaximumHeight(140)
         self.macro_step_list.setDragDropMode(QAbstractItemView.DragDropMode.InternalMove)
         self.macro_step_list.setDefaultDropAction(Qt.DropAction.MoveAction)
         self.macro_step_list.model().rowsMoved.connect(lambda *_a: self._macro_sync_from_list())
@@ -655,29 +678,6 @@ class MainWindow(QMainWindow):
         row2.addWidget(self.macro_loops_spin)
         row2.addStretch(1)
         layout.addLayout(row2)
-
-        row3 = QHBoxLayout()
-        self.macro_run_button = QPushButton("Play", self, objectName="macroRunButton")
-        self.macro_run_button.setMinimumHeight(36)
-        self.macro_run_button.setToolTip("Play the macro steps.")
-        self.macro_run_button.clicked.connect(lambda _checked=False: self._on_macro_run())
-        self.macro_stop_button = QPushButton("Stop", self, objectName="macroStopButton")
-        self.macro_stop_button.setMinimumHeight(36)
-        self.macro_stop_button.setToolTip("Stop the macro.")
-        self.macro_stop_button.clicked.connect(self._on_macro_stop)
-        self.macro_dry_run_button = QPushButton("Dry run", self, objectName="macroDryRunButton")
-        self.macro_dry_run_button.setMinimumHeight(36)
-        self.macro_dry_run_button.setToolTip(
-            "Rehearse the macro without clicking or pressing keys."
-        )
-        self.macro_dry_run_button.clicked.connect(
-            lambda _checked=False: self._on_macro_run(dry_run=True)
-        )
-        row3.addWidget(self.macro_run_button)
-        row3.addWidget(self.macro_stop_button)
-        row3.addWidget(self.macro_dry_run_button)
-        row3.addStretch(1)
-        layout.addLayout(row3)
 
         profile_row = QHBoxLayout()
         self.macro_name_edit = QLineEdit(self, objectName="macroNameEdit")
@@ -966,7 +966,7 @@ class MainWindow(QMainWindow):
         names = self._visible_profile_names()
         if not self.macro_store.list_names():
             empty = QLabel(
-                "No macros yet - 'Edit macro...' opens the Macro Builder.",
+                "No macros yet - use Record or Edit to create a macro.",
                 self.macro_library_container,
             )
             empty.setObjectName("macroEmptyHint")

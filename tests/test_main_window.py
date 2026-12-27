@@ -1132,6 +1132,15 @@ def test_macros_tab_has_record_edit_play_primary_actions(rig):
     assert window.macro_run_button.text() == "Play"
     assert window.macro_stop_button.text() == "Stop"
     assert window.macro_record_button.toolTip()
+    texts = [
+        window.macro_record_button.text(),
+        window.macro_edit_button.text(),
+        window.macro_run_button.text(),
+        window.macro_stop_button.text(),
+    ]
+    assert texts[0] == "Record"
+    assert texts[2] == "Play"
+    assert texts[3] == "Stop"
 
 
 def test_macro_empty_hint_mentions_record(rig):

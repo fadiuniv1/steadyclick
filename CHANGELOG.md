@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.25.5
+
+- **Macro Recorder-style UI pass:** Macros tab uses a single recorder
+  toolbar (**Record / Edit / Play / Stop**, with Dry run secondary),
+  shorter labels, and action-oriented empty states.
+
 ## 1.25.4
 
 - **Macro Recorder-style main flow:** Macros tab now exposes primary
