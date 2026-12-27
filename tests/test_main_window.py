@@ -5,6 +5,7 @@ from PySide6.QtWidgets import QApplication, QFrame, QLabel, QPushButton
 from fakes import FakeMouse, wait_until
 from steadyclick.core.clicker import Clicker
 from steadyclick.core.config import AppConfig
+from steadyclick.core.macro import FindColorStep, ImageMatchStep
 from steadyclick.core.state import MouseButton
 from steadyclick.ui.main_window import MainWindow
 
@@ -1152,6 +1153,33 @@ def test_macros_tab_has_record_edit_play_primary_actions(rig):
     assert texts[0] == "Record"
     assert texts[2] == "Play"
     assert texts[3] == "Stop"
+
+
+def test_macro_panel_hides_management_controls_by_default(rig):
+    _, _, window = rig
+    # simple main screen: list + recorder toolbar visible; management hidden by default
+    assert window.macro_step_list.isVisible() is True
+    assert window.macro_manage_section.is_expanded() is False
+
+
+def test_macro_panel_has_pixel_and_image_search_quick_add(rig):
+    _, _, window = rig
+    assert window.macro_add_pixel_search_button.text() == "Pixel search"
+    assert window.macro_add_image_search_button.text() == "Image search"
+
+    window.macro_add_pixel_search_button.click()
+    QApplication.instance().processEvents()
+    dialog = window._builder_dialog
+    assert dialog is not None
+    assert isinstance(dialog._steps[-1], FindColorStep)
+    dialog.reject()
+
+    window.macro_add_image_search_button.click()
+    QApplication.instance().processEvents()
+    dialog = window._builder_dialog
+    assert dialog is not None
+    assert isinstance(dialog._steps[-1], ImageMatchStep)
+    dialog.reject()
 
 
 def test_macro_empty_hint_mentions_record(rig):

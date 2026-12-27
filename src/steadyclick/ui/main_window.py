@@ -633,6 +633,29 @@ class MainWindow(QMainWindow):
         toolbar.addWidget(self.macro_dry_run_button)
         layout.addLayout(toolbar)
 
+        quick_add = QHBoxLayout()
+        quick_add.addWidget(QLabel("Add step:", self))
+        self.macro_add_pixel_search_button = QPushButton(
+            "Pixel search", self, objectName="macroAddPixelSearchButton"
+        )
+        self.macro_add_pixel_search_button.setMinimumHeight(32)
+        self.macro_add_pixel_search_button.setToolTip(
+            "Add a pixel search step (find a color on screen and click it)."
+        )
+        self.macro_add_pixel_search_button.clicked.connect(self._macro_add_pixel_search)
+        self.macro_add_image_search_button = QPushButton(
+            "Image search", self, objectName="macroAddImageSearchButton"
+        )
+        self.macro_add_image_search_button.setMinimumHeight(32)
+        self.macro_add_image_search_button.setToolTip(
+            "Add an image search step (find an image on screen and click it)."
+        )
+        self.macro_add_image_search_button.clicked.connect(self._macro_add_image_search)
+        quick_add.addWidget(self.macro_add_pixel_search_button)
+        quick_add.addWidget(self.macro_add_image_search_button)
+        quick_add.addStretch(1)
+        layout.addLayout(quick_add)
+
         how_hint = QLabel(
             "How it works: Record or Edit steps, then Play. Use Dry run to test safely.",
             self,
@@ -644,11 +667,11 @@ class MainWindow(QMainWindow):
 
         self.macro_step_list = QListWidget(self, objectName="macroStepList")
         self.macro_step_list.setAccessibleName("Macro steps")
-        self.macro_step_list.setMaximumHeight(140)
+        self.macro_step_list.setMinimumHeight(220)
         self.macro_step_list.setDragDropMode(QAbstractItemView.DragDropMode.InternalMove)
         self.macro_step_list.setDefaultDropAction(Qt.DropAction.MoveAction)
         self.macro_step_list.model().rowsMoved.connect(lambda *_a: self._macro_sync_from_list())
-        layout.addWidget(self.macro_step_list)
+        layout.addWidget(self.macro_step_list, 1)
         self.macro_steps_empty_hint = QLabel(
             "No steps yet. Press Record, or Edit to add steps manually.",
             self,
@@ -656,6 +679,21 @@ class MainWindow(QMainWindow):
         )
         self.macro_steps_empty_hint.setWordWrap(True)
         layout.addWidget(self.macro_steps_empty_hint)
+
+        self.macro_status_label = QLabel("", self, objectName="macroStatus")
+        self.macro_status_label.setWordWrap(True)
+        self.macro_status_label.setAccessibleName("Macro status")
+        self.macro_status_label.setAccessibleDescription(
+            "Current macro run state, progress, and the last stop reason."
+        )
+        self.macro_status_label.setProperty("macroState", "idle")
+        layout.addWidget(self.macro_status_label)
+
+        self.macro_manage_section = CollapsibleSection(
+            "Manage macros", expanded=False, parent=self
+        )
+        self.macro_manage_section.setObjectName("macroManageSection")
+        manage = self.macro_manage_section.content_layout
 
         row2 = QHBoxLayout()
         self.macro_remove_step = QPushButton("Remove selected", self, objectName="macroRemoveStep")
@@ -678,7 +716,7 @@ class MainWindow(QMainWindow):
         row2.addWidget(loops_label)
         row2.addWidget(self.macro_loops_spin)
         row2.addStretch(1)
-        layout.addLayout(row2)
+        manage.addLayout(row2)
 
         profile_row = QHBoxLayout()
         self.macro_name_edit = QLineEdit(self, objectName="macroNameEdit")
@@ -704,19 +742,10 @@ class MainWindow(QMainWindow):
         profile_row.addWidget(self.macro_profile_combo)
         profile_row.addWidget(self.macro_load_button)
         profile_row.addWidget(self.macro_delete_button)
-        layout.addLayout(profile_row)
-
-        self.macro_status_label = QLabel("", self, objectName="macroStatus")
-        self.macro_status_label.setWordWrap(True)
-        self.macro_status_label.setAccessibleName("Macro status")
-        self.macro_status_label.setAccessibleDescription(
-            "Current macro run state, progress, and the last stop reason."
-        )
-        self.macro_status_label.setProperty("macroState", "idle")
-        layout.addWidget(self.macro_status_label)
+        manage.addLayout(profile_row)
 
         library_title = QLabel("Saved macros", self, objectName="sectionLabel")
-        layout.addWidget(library_title)
+        manage.addWidget(library_title)
         filter_row = QHBoxLayout()
         self.macro_folder_combo = QComboBox(self, objectName="macroFolderCombo")
         self.macro_folder_combo.setMinimumHeight(32)
@@ -731,7 +760,7 @@ class MainWindow(QMainWindow):
         self.macro_search_edit.setAccessibleName("Search saved macros")
         self.macro_search_edit.textChanged.connect(lambda *_a: self._refresh_macro_library())
         filter_row.addWidget(self.macro_search_edit, 1)
-        layout.addLayout(filter_row)
+        manage.addLayout(filter_row)
         self.macro_library_scroll = QScrollArea(self)
         self.macro_library_scroll.setObjectName("macroLibraryScroll")
         self.macro_library_scroll.setWidgetResizable(True)
@@ -742,7 +771,9 @@ class MainWindow(QMainWindow):
         self.macro_library_grid.setSpacing(8)
         self.macro_library_grid.setContentsMargins(4, 4, 4, 4)
         self.macro_library_scroll.setWidget(self.macro_library_container)
-        layout.addWidget(self.macro_library_scroll)
+        manage.addWidget(self.macro_library_scroll)
+
+        layout.addWidget(self.macro_manage_section)
         self._macro_refresh_profiles()
         self._refresh_macro_library()
         if self.macro_store.load_errors:
@@ -837,6 +868,20 @@ class MainWindow(QMainWindow):
         dialog = self._builder_dialog
         if dialog is not None and hasattr(dialog, "record_button"):
             dialog.record_button.click()
+
+    def _macro_add_pixel_search(self) -> None:
+        self._open_macro_builder()
+        if self._builder_dialog is not None:
+            self._builder_dialog.raise_()
+            self._builder_dialog.activateWindow()
+            self._builder_dialog.add_find_button.click()
+
+    def _macro_add_image_search(self) -> None:
+        self._open_macro_builder()
+        if self._builder_dialog is not None:
+            self._builder_dialog.raise_()
+            self._builder_dialog.activateWindow()
+            self._builder_dialog.add_image_button.click()
 
     def _open_macro_builder(self) -> None:
         if self._builder_dialog is not None:

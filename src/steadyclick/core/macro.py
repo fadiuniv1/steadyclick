@@ -186,7 +186,7 @@ class ImageMatchStep:
 
     button: MouseButton = MouseButton.LEFT
     region: tuple = (0, 0, 300, 180)
-    template: str = ""
+    template: str = "screenshot.png"
     threshold: float = 0.90
     click_at: str = "center"
     offset_x: int = 0
