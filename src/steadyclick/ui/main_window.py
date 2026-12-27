@@ -689,9 +689,7 @@ class MainWindow(QMainWindow):
         self.macro_status_label.setProperty("macroState", "idle")
         layout.addWidget(self.macro_status_label)
 
-        self.macro_manage_section = CollapsibleSection(
-            "Manage macros", expanded=False, parent=self
-        )
+        self.macro_manage_section = CollapsibleSection("Manage macros", expanded=False, parent=self)
         self.macro_manage_section.setObjectName("macroManageSection")
         manage = self.macro_manage_section.content_layout
 

@@ -529,3 +529,10 @@ ot isHidden() for construction-time visibility intent.
 - Shipped: main Macros tab primary actions now include Record (opens Builder and starts recording) plus Play/Stop labels; empty step-list hint is action-oriented. Kept existing objectNames for test compatibility.
 - Lesson: Macro Recorder's biggest UX win to copy is the mental model (Record→Edit→Play), not pixel cloning; small label/entry-point changes make the flow clearer without risky refactors.
 - Concrete automation improvement: add a UI smoke test that the main Macros panel exposes one obvious record/edit/play path and that Record opens the builder.
+
+
+## 2026-12-28 - Macro Recorder simple main screen (1.25.6)
+- run: task=macro-recorder-simple-main-screen commit=1.25.6 tests=full-suite-pass failures=none next=weekly-automation
+- Shipped: Macros tab is the default/focused screen; macro panel simplified to recorder toolbar + larger action list + status, with repeat/profile/saved-library controls moved into a collapsed "Manage macros" section; added quick Pixel search / Image search buttons that open Builder and add the step.
+- Lesson: hiding management controls behind a collapsed section kept existing tests working because they click widgets directly; the only test that needed updating was one that assumed Autoclicker was the default visible tab. ImageMatchStep() defaulted to an empty template and crashed the builder add-image path; a safe default template name fixed it.
+- Concrete automation improvement: add a GUI smoke test that clicks every "Add step"/quick-add control in Builder and main panel to catch default-constructor regressions.

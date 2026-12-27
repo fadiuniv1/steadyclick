@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.25.6
+
+- **Simpler Macro Recorder-style main screen:** Macros is now the default
+  screen, focused on Record/Edit/Play/Stop and a larger action list.
+- **Decluttered macro panel:** repeat/profile/save/load and saved-macro
+  library moved into a collapsed "Manage macros" section.
+- **Quick Pixel/Image search:** main macro screen has Pixel search and
+  Image search quick-add buttons; image-search step creation now has a
+  safe default template name.
+
 ## 1.25.5
 
 - **Macro Recorder-style UI pass:** Macros tab uses a single recorder
