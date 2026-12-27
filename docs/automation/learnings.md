@@ -491,3 +491,10 @@ generalises.
 - Reviewed the overnight plan and all plan docs: no unchecked task boxes remain. Recording Phase A, chords/holds, templates, accessibility, and performance items are shipped; the recording design doc status line is stale but no task is unfinished.
 - Lesson: when plan checkboxes are all checked, the queue is exhausted; log a queue-empty summary instead of reopening a "design only" doc.
 - Concrete automation improvement: update the design doc status line when Phase A code ships, or add a test that fails if a design doc claims code is missing while tests exist.
+
+
+## 2026-12-27 - recording Phase A completion (1.24.0)
+- run: task=recording-phase-a-completion commit=7cd9218 tests=337 failures=none next=weekly-automation
+- Completed the approved recording design: default duration cap 60 s (hard max 5 min), event cap 10,000 with auto-stop, pill exclusion note, and post-record summary with total estimated duration plus the typed-text limitation.
+- Lesson: cap enforcement belongs in the Recorder's event path and via an injected timer factory; pill text should derive from a public recorder query so UI and core share one source of truth.
+- Concrete automation improvement: add a plan checklist item for design-doc status refresh whenever a design-only plan ships code.
