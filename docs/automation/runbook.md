@@ -16,27 +16,7 @@ except the learnings log.
 
 ## Roadmap queue (pick the first unfinished item)
 
-> **Active overnight queue (2026-12-12):**
-> `docs/superpowers/plans/2026-12-12-overnight-enhancement-plan.md`
-> supersedes the ordering below until it completes or expires
-> (2026-12-12 10:00 +02:00). Its guardrails add to these; on conflict,
-> the stricter rule wins.
-
-1. **Macro recording with privacy safeguards** — explicit record mode,
-   visible recording indicator, stop hotkey, timestamps converted to
-   delay steps. Design (mouse + special keys only; typed text never
-   recorded in phase A):
-   `docs/superpowers/plans/2026-12-12-macro-recording-design.md`.
-   Never record silently. When in doubt, pick the next item instead
-   and note why in learnings.
-2. **Key chords and hold steps** — press-and-hold/release steps in the
-   runner and panel.
-3. **Macro organization** — sections, step search/multi-select,
-   folders+favorites library, templates (see
-   `docs/superpowers/plans/2026-12-11-fonts-gui-clicks-macros-enhancement-plan.md`).
-   (Builder undo/redo shipped in 1.7.1.)
-4. Anything the `## Out of scope` sections of prior plans deferred,
-   in the order they were written.
+Pick the first unfinished item: scan `docs/superpowers/plans/*.md` in filename order and pick the first task box with `- [ ]`; if none exists, the queue is empty.
 
 (Shipped: fixed-position clicks, drag-and-drop reorder, find-color
 pixel finder, image picker/template matching, Macro Builder popup,
@@ -92,7 +72,7 @@ report, appends it to learnings, and stops. It does not invent features.
    - Read this runbook, `learnings.md`, the latest plan in
      `docs/superpowers/plans/`, `CHANGELOG.md`, and `README.md` roadmap
      notes.
-2. **Pick one item** from the queue (first unfinished). Write its plan
+2. **Pick one item** from the queue (first unfinished — scan plan docs for the first unchecked task box). Write its plan
    to `docs/superpowers/plans/YYYY-MM-DD-<slug>-plan.md` *before*
    touching code, following the house plan format (goal, architecture,
    global constraints, review focus, TDD tasks, audit gate, push task).
