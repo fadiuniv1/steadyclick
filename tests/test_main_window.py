@@ -1123,3 +1123,20 @@ def test_find_image_no_match_does_not_show_modal(rig, monkeypatch, tmp_path):
 
     assert called == {}
     assert "no match" in window.find_image_status.text().lower()
+
+
+def test_macros_tab_has_record_edit_play_primary_actions(rig):
+    _, _, window = rig
+    assert window.macro_record_button.text() == "Record"
+    assert window.macro_edit_button.text() in ("Edit macro…", "Edit")
+    assert window.macro_run_button.text() == "Play"
+    assert window.macro_stop_button.text() == "Stop"
+    assert window.macro_record_button.toolTip()
+
+
+def test_macro_empty_hint_mentions_record(rig):
+    _, _, window = rig
+    labels = [w for w in window.findChildren(QLabel) if w.objectName() == "macroStepsEmptyHint"]
+    assert labels
+    text = labels[0].text().lower()
+    assert "record" in text

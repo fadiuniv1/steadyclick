@@ -593,6 +593,10 @@ class MainWindow(QMainWindow):
 
         header = QHBoxLayout()
         title = QLabel("Macro steps", self, objectName="sectionLabel")
+        self.macro_record_button = QPushButton("Record", self, objectName="macroRecordButton")
+        self.macro_record_button.setMinimumHeight(32)
+        self.macro_record_button.setToolTip("Record clicks and keys into macro steps.")
+        self.macro_record_button.clicked.connect(self._on_macro_record)
         self.macro_edit_button = QPushButton("Edit macro…", self, objectName="macroEditButton")
         self.macro_edit_button.setMinimumHeight(32)
         self.macro_edit_button.setToolTip(
@@ -601,6 +605,7 @@ class MainWindow(QMainWindow):
         self.macro_edit_button.clicked.connect(self._open_macro_builder)
         header.addWidget(title)
         header.addStretch(1)
+        header.addWidget(self.macro_record_button)
         header.addWidget(self.macro_edit_button)
         layout.addLayout(header)
 
@@ -621,7 +626,7 @@ class MainWindow(QMainWindow):
         self.macro_step_list.model().rowsMoved.connect(lambda *_a: self._macro_sync_from_list())
         layout.addWidget(self.macro_step_list)
         self.macro_steps_empty_hint = QLabel(
-            "No steps yet - use 'Edit macro…' to add steps.",
+            "No steps yet. Press Record, or Edit to add steps manually.",
             self,
             objectName="macroStepsEmptyHint",
         )
@@ -652,9 +657,14 @@ class MainWindow(QMainWindow):
         layout.addLayout(row2)
 
         row3 = QHBoxLayout()
-        self.macro_run_button = QPushButton("Run macro", self, objectName="macroRunButton")
+        self.macro_run_button = QPushButton("Play", self, objectName="macroRunButton")
         self.macro_run_button.setMinimumHeight(36)
+        self.macro_run_button.setToolTip("Play the macro steps.")
         self.macro_run_button.clicked.connect(lambda _checked=False: self._on_macro_run())
+        self.macro_stop_button = QPushButton("Stop", self, objectName="macroStopButton")
+        self.macro_stop_button.setMinimumHeight(36)
+        self.macro_stop_button.setToolTip("Stop the macro.")
+        self.macro_stop_button.clicked.connect(self._on_macro_stop)
         self.macro_dry_run_button = QPushButton("Dry run", self, objectName="macroDryRunButton")
         self.macro_dry_run_button.setMinimumHeight(36)
         self.macro_dry_run_button.setToolTip(
@@ -663,12 +673,9 @@ class MainWindow(QMainWindow):
         self.macro_dry_run_button.clicked.connect(
             lambda _checked=False: self._on_macro_run(dry_run=True)
         )
-        self.macro_stop_button = QPushButton("Stop macro", self, objectName="macroStopButton")
-        self.macro_stop_button.setMinimumHeight(36)
-        self.macro_stop_button.clicked.connect(self._on_macro_stop)
         row3.addWidget(self.macro_run_button)
-        row3.addWidget(self.macro_dry_run_button)
         row3.addWidget(self.macro_stop_button)
+        row3.addWidget(self.macro_dry_run_button)
         row3.addStretch(1)
         layout.addLayout(row3)
 
@@ -822,6 +829,13 @@ class MainWindow(QMainWindow):
             dialog.status_label.setText(
                 f"Excluded {name} - recording pauses while it is in front (saved)."
             )
+
+    def _on_macro_record(self) -> None:
+        """Open the Builder and start recording (Macro Recorder-style entry point)."""
+        self._open_macro_builder()
+        dialog = self._builder_dialog
+        if dialog is not None and hasattr(dialog, "record_button"):
+            dialog.record_button.click()
 
     def _open_macro_builder(self) -> None:
         if self._builder_dialog is not None:
