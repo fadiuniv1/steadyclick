@@ -1004,3 +1004,10 @@ def test_recording_flow_inserts_steps_into_builder(rig, qtbot):
     assert "total estimated duration" in dialog.status_label.text()
     assert "Typed text is not captured." in dialog.status_label.text()
     assert window._pill.isVisible() is False
+
+
+def test_main_window_macros_tab_empty_hint(rig):
+    mouse, clicker, window = rig
+    labels = [w for w in window.findChildren(QLabel) if w.objectName() == "macroEmptyHint"]
+    assert labels
+    assert "No macros yet" in labels[0].text()

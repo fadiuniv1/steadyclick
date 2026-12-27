@@ -924,10 +924,10 @@ class MainWindow(QMainWindow):
         names = self._visible_profile_names()
         if not self.macro_store.list_names():
             empty = QLabel(
-                "(no saved macros yet — name yours and press Save profile)",
+                "No macros yet - 'Edit macro...' opens the Macro Builder.",
                 self.macro_library_container,
             )
-            empty.setObjectName("sectionHint")
+            empty.setObjectName("macroEmptyHint")
             grid.addWidget(empty, 0, 0)
             return
         if not names:
