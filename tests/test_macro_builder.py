@@ -733,3 +733,23 @@ def test_builder_template_buttons_have_plain_language_names(builder):
     for button, phrase in tooltips.items():
         tooltip = button.toolTip() or ""
         assert phrase in tooltip, f"{button.objectName()} tooltip missing '{phrase}': {tooltip!r}"
+
+
+def test_find_advanced_options_in_collapsible_section(qtbot, tmp_path):
+    from PySide6.QtWidgets import QWidget
+
+    dialog, *_ = _find_dialog(qtbot, tmp_path, _red_frame())
+    collapsibles = [
+        w for w in dialog.findChildren(QWidget) if w.objectName() == "collapsibleSection"
+    ]
+    assert collapsibles, "expected a collapsibleSection on the find page"
+    assert any(dialog.find_threshold_spin in c.findChildren(QWidget) for c in collapsibles)
+
+
+def test_find_page_shows_guided_capture_hint(qtbot, tmp_path):
+    from PySide6.QtWidgets import QLabel
+
+    dialog, *_ = _find_dialog(qtbot, tmp_path, _red_frame())
+    labels = [w for w in dialog.findChildren(QLabel) if w.objectName() == "findGuidedHint"]
+    assert labels
+    assert "Guided capture" in labels[0].text()

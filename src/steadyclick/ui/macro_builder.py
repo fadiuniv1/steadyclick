@@ -63,6 +63,7 @@ from steadyclick.core.pixels import ScreenFrame, extract_palette
 from steadyclick.core.profiles import MacroStore
 from steadyclick.core.screen import QtScreenCapture, load_image_frame
 from steadyclick.core.state import MouseButton
+from steadyclick.ui.collapsible import CollapsibleSection
 from steadyclick.ui.duration_spin import DurationSpinBox
 
 BUTTONS = (
@@ -706,6 +707,13 @@ class MacroBuilderDialog(QDialog):
         )
         hint.setWordWrap(True)
         layout.addWidget(hint)
+        guided_hint = QLabel(
+            "Guided capture: pick object colors, then pick scan box, then Test scan.",
+            self,
+            objectName="findGuidedHint",
+        )
+        guided_hint.setWordWrap(True)
+        layout.addWidget(guided_hint)
 
         self.find_canvas = ThumbnailCanvas(parent=self)
         self.find_canvas.pixel_clicked.connect(self._find_canvas_clicked)
@@ -722,6 +730,8 @@ class MacroBuilderDialog(QDialog):
         mode_row.addWidget(self.find_mode_combo)
         mode_row.addStretch(1)
         layout.addLayout(mode_row)
+
+        advanced = CollapsibleSection("Advanced find options", expanded=False, parent=self)
 
         self.find_image_group = QWidget(self)
         image_layout = QVBoxLayout(self.find_image_group)
@@ -764,7 +774,7 @@ class MacroBuilderDialog(QDialog):
         thresh_row.addWidget(self.find_offset_x_spin)
         thresh_row.addWidget(self.find_offset_y_spin)
         thresh_row.addStretch(1)
-        image_layout.addLayout(thresh_row)
+        advanced.add_layout(thresh_row)
         scale_row = QHBoxLayout()
         scale_row.addWidget(QLabel("Scales:", self))
         self.find_scale_combo = QComboBox(self, objectName="builderFindScale")
@@ -780,7 +790,7 @@ class MacroBuilderDialog(QDialog):
         self.find_grayscale_check.toggled.connect(lambda *_a: self._apply_inspector())
         scale_row.addWidget(self.find_grayscale_check)
         scale_row.addStretch(1)
-        image_layout.addLayout(scale_row)
+        advanced.add_layout(scale_row)
         layout.addWidget(self.find_image_group)
 
         row = QHBoxLayout()
@@ -829,7 +839,7 @@ class MacroBuilderDialog(QDialog):
         box_row.addWidget(self.find_box_combo)
         box_row.addWidget(self.find_save_box_button)
         box_row.addStretch(1)
-        layout.addLayout(box_row)
+        advanced.add_layout(box_row)
 
         opt_row = QHBoxLayout()
         self.find_button_combo = self._button_combo("builderFindButton")
@@ -846,8 +856,9 @@ class MacroBuilderDialog(QDialog):
         opt_row.addWidget(self.find_tolerance_label)
         opt_row.addWidget(self.find_tolerance_spin)
         opt_row.addStretch(1)
-        layout.addLayout(opt_row)
-        layout.addWidget(self.find_not_found_combo)
+        advanced.add_layout(opt_row)
+        advanced.add_widget(self.find_not_found_combo)
+        layout.addWidget(advanced)
         layout.addStretch(1)
         # The find inspector is tall (canvas + palette + boxes); let it scroll
         # inside the stack page instead of compressing/overlapping rows.
