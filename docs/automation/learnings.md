@@ -517,3 +517,9 @@ ot isHidden() for construction-time visibility intent.
 - Shipped: Macros tab "How it works: Record or Edit steps, then Play. Use Dry run to test safely." hint; confirmation (default No) before Clear steps / Delete profile; find-image results/errors shown inline in status label (no blocking modals) and fixed to use real load_image_frame/est_template_match API.
 - Lesson: the main-window "Find image" code path imported non-existent load_image_frame/locate_template from macro.py (real API: screen.load_image_frame + imaging.best_template_match) and was untested; adding a test exposed it. Patch in-method imports by monkeypatching the source module.
 - Concrete automation improvement: add a smoke test that exercises _on_find_image happy/no-match/error paths with monkeypatched capture/match to prevent dead import paths.
+
+## 2026-12-28 - updater fix (1.25.3)
+- run: task=updater-fix commit=PENDING tests=full-suite-pass failures=none next=weekly-automation
+- Shipped: pply_update now raises clear errors (not silent False) and, for Program Files installed builds, downloads/launches the Setup installer asset instead of failing to replace a protected exe; portable frozen builds still replace in place and restart. Main window shows installer-started vs restart messaging accordingly.
+- Lesson: in-place self-replace fails for Program Files installs (permissions/locked location) and the old code hid the reason by returning False; surfacing the exception made the fallback explicit.
+- Concrete automation improvement: add a mocked test that simulates installed-vs-portable apply_update branching (startfile/replace) so the installer path stays covered.

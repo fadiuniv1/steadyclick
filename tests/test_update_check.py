@@ -42,6 +42,14 @@ def test_select_exe_asset_falls_back_to_setup():
     assert update_check._select_exe_asset(assets)["name"] == "SteadyClick-1.22.5-setup.exe"
 
 
+def test_select_setup_asset_prefers_installer():
+    assets = [
+        {"name": "SteadyClick.exe", "browser_download_url": "https://example/app"},
+        {"name": "SteadyClick-1.22.5-setup.exe", "browser_download_url": "https://example/setup"},
+    ]
+    assert update_check._select_setup_asset(assets)["name"] == "SteadyClick-1.22.5-setup.exe"
+
+
 def test_check_for_updates_returns_newer_release(monkeypatch):
     payload = {
         "tag_name": "v1.22.6",
@@ -91,3 +99,13 @@ def test_handle_update_marker_reads_and_removes_marker(tmp_path, monkeypatch):
 def test_handle_update_marker_returns_none_when_missing(tmp_path, monkeypatch):
     monkeypatch.setattr(update_check, "_app_dir", lambda: tmp_path)
     assert update_check.handle_update_marker() is None
+
+
+def test_apply_update_raises_when_not_frozen(monkeypatch):
+    monkeypatch.setattr(update_check.sys, "frozen", False, raising=False)
+    try:
+        update_check.apply_update("9.9.9", "https://example/release", [])
+    except RuntimeError as exc:
+        assert "packaged app" in str(exc)
+    else:
+        raise AssertionError("expected RuntimeError")

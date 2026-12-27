@@ -1,3 +1,3 @@
 """SteadyClick — a safe desktop autoclicker."""
 
-__version__ = "1.25.2"
+__version__ = "1.25.3"

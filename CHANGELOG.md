@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.25.3
+
+- **Update fix:** in-place auto-update now surfaces real errors and, for
+  Program Files (installed) builds, downloads/launches the Setup
+  installer instead of failing to replace a protected exe (then asks you
+  to finish the installer and reopen). Portable frozen builds still
+  update in place and restart.
+
 ## 1.25.2
 
 - **Simple & friendly main flow (round 3):** Macros tab shows a "How it

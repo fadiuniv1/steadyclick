@@ -1565,7 +1565,7 @@ class MainWindow(QMainWindow):
         from PySide6.QtGui import QDesktopServices
         from PySide6.QtWidgets import QApplication
 
-        from steadyclick.update_check import apply_update, check_for_updates
+        from steadyclick.update_check import apply_update, check_for_updates, is_installed_version
 
         self.update_button.setEnabled(False)
         self.update_button.setText("Checking...")
@@ -1644,6 +1644,16 @@ class MainWindow(QMainWindow):
                 f"{detail}\n\nYou can download it from the release page instead.",
             )
             QDesktopServices.openUrl(QUrl(release_url))
+            return
+
+        if is_installed_version():
+            QMessageBox.information(
+                self,
+                "Update installer started",
+                f"SteadyClick {latest_version} installer was downloaded and started.\n\n"
+                "Finish the installer, then reopen SteadyClick.",
+            )
+            QApplication.quit()
             return
 
         QMessageBox.information(

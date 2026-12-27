@@ -114,10 +114,54 @@ def _select_exe_asset(assets: list[dict]) -> dict | None:
     return None
 
 
+def _select_setup_asset(assets: list[dict]) -> dict | None:
+    # Prefer installer/setup exe (used for Program Files installs).
+    candidates: list[dict] = []
+    for asset in assets:
+        name = str(asset.get("name", "") or "")
+        lower = name.lower()
+        if lower.endswith(".exe") and "steadyclick" in lower:
+            candidates.append(asset)
+    for asset in candidates:
+        name = str(asset.get("name", "") or "").lower()
+        if "setup" in name or "installer" in name:
+            return asset
+    return None
+
+
 def apply_update(latest_version: str, _release_url: str, assets: list[dict]) -> bool:
-    """Download the release exe and replace the current frozen executable."""
+    """Download and apply a release update for a frozen executable.
+
+    - Program Files (installed) builds: download the Setup installer and
+      launch it (the installer handles elevation/replacement), then the
+      caller should quit.
+    - Portable frozen builds: download the portable exe and replace the
+      current executable in place, then the caller restarts.
+
+    Raises RuntimeError with a user-facing reason on failure.
+    """
     if not getattr(sys, "frozen", False):
-        return False
+        raise RuntimeError("Auto-update is only available in the packaged app.")
+
+    if is_installed_version():
+        setup_asset = _select_setup_asset(assets) or _select_exe_asset(assets)
+        if not setup_asset:
+            raise RuntimeError("No installer asset found in the latest release.")
+        download_url = str(setup_asset.get("browser_download_url", "") or "")
+        if not download_url:
+            raise RuntimeError("Installer download URL is missing.")
+        name = str(setup_asset.get("name", "") or f"SteadyClick_{latest_version}_setup.exe")
+        tmp_path = Path(tempfile.gettempdir()) / name
+        req = urllib.request.Request(download_url)
+        req.add_header("User-Agent", "SteadyClick-Update/1.0")
+        with (
+            urllib.request.urlopen(req, timeout=UPDATE_TIMEOUT) as response,
+            tmp_path.open("wb") as fh,
+        ):
+            shutil.copyfileobj(response, fh)
+        # Launch installer; it will request elevation if needed.
+        os.startfile(str(tmp_path))  # noqa: S606 - launching trusted release asset chosen by user action
+        return True
 
     exe_dir = _app_dir()
     old_exe = Path(sys.executable).resolve()
@@ -126,10 +170,10 @@ def apply_update(latest_version: str, _release_url: str, assets: list[dict]) -> 
 
     exe_asset = _select_exe_asset(assets)
     if not exe_asset:
-        return False
+        raise RuntimeError("No portable app asset found in the latest release.")
     download_url = str(exe_asset.get("browser_download_url", "") or "")
     if not download_url:
-        return False
+        raise RuntimeError("Update download URL is missing.")
 
     tmp_path = Path(tempfile.gettempdir()) / f"SteadyClick_{latest_version}.exe"
     try:
@@ -157,7 +201,7 @@ def apply_update(latest_version: str, _release_url: str, assets: list[dict]) -> 
         if backup_exe.exists() and not old_exe.exists():
             with contextlib.suppress(Exception):
                 backup_exe.replace(old_exe)
-        return False
+        raise
 
 
 def handle_update_marker() -> str | None:
