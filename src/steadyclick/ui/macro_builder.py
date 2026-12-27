@@ -301,6 +301,9 @@ class MacroBuilderDialog(QDialog):
         self.inspector_stack = QStackedWidget(self)
         self._build_pages()
         right.addWidget(self.inspector_stack, 1)
+        self.builderStepSummary = QLabel("", self)
+        self.builderStepSummary.setObjectName("builderStepSummary")
+        right.addWidget(self.builderStepSummary)
         self.status_label = QLabel("", self)
         self.status_label.setWordWrap(True)
         self.status_label.setObjectName("sectionHint")
@@ -632,6 +635,13 @@ class MacroBuilderDialog(QDialog):
         row.addWidget(self.fixed_cursor_button)
         row.addStretch(1)
         layout.addLayout(row)
+        fixed_hint = QLabel(
+            "X = horizontal position, Y = vertical position.",
+            self,
+            objectName="fixedFieldHint",
+        )
+        fixed_hint.setWordWrap(True)
+        layout.addWidget(fixed_hint)
         layout.addStretch(1)
         return page
 
@@ -695,6 +705,13 @@ class MacroBuilderDialog(QDialog):
         row.addWidget(self.move_y_spin)
         row.addStretch(1)
         layout.addLayout(row)
+        move_hint = QLabel(
+            "X = horizontal position, Y = vertical position.",
+            self,
+            objectName="moveFieldHint",
+        )
+        move_hint.setWordWrap(True)
+        layout.addWidget(move_hint)
         layout.addStretch(1)
         return page
 
@@ -1183,6 +1200,11 @@ class MacroBuilderDialog(QDialog):
 
     def _load_current_inspector(self) -> None:
         index = self._selected_index()
+        if hasattr(self, "builderStepSummary"):
+            if index < 0:
+                self.builderStepSummary.setText("Select a step to see its details.")
+            else:
+                self.builderStepSummary.setText(self._steps[index].describe())
         if index < 0:
             return
         self._inspector_checkpoint_pending = True

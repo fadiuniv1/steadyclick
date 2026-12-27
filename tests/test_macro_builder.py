@@ -753,3 +753,25 @@ def test_find_page_shows_guided_capture_hint(qtbot, tmp_path):
     labels = [w for w in dialog.findChildren(QLabel) if w.objectName() == "findGuidedHint"]
     assert labels
     assert "Guided capture" in labels[0].text()
+
+
+def test_selected_step_summary_updates(builder):
+    from PySide6.QtWidgets import QLabel
+
+    dialog, *_ = builder
+    _select(dialog, 1)
+    summary = [w for w in dialog.findChildren(QLabel) if w.objectName() == "builderStepSummary"]
+    assert summary
+    assert "Wait 250 ms" in summary[0].text()
+
+
+def test_move_and_fixed_field_labels(builder):
+    from PySide6.QtWidgets import QLabel
+
+    labels = {w.objectName(): w for w in builder[0].findChildren(QLabel)}
+    assert "moveFieldHint" in labels
+    assert "X" in labels["moveFieldHint"].text()
+    assert "Y" in labels["moveFieldHint"].text()
+    assert "fixedFieldHint" in labels
+    assert "X" in labels["fixedFieldHint"].text()
+    assert "Y" in labels["fixedFieldHint"].text()
