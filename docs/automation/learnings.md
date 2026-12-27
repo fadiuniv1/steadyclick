@@ -498,3 +498,9 @@ generalises.
 - Completed the approved recording design: default duration cap 60 s (hard max 5 min), event cap 10,000 with auto-stop, pill exclusion note, and post-record summary with total estimated duration plus the typed-text limitation.
 - Lesson: cap enforcement belongs in the Recorder's event path and via an injected timer factory; pill text should derive from a public recorder query so UI and core share one source of truth.
 - Concrete automation improvement: add a plan checklist item for design-doc status refresh whenever a design-only plan ships code.
+
+## 2026-12-27 - novice UI redesign + automation auto-pick (1.25.0)
+- run: task=novice-ui-redesign-automation-autoplan commit=see-v1.25.0-commit tests=full-suite-pass failures=none next=weekly-automation
+- Shipped: automation queue rule now scans `docs/superpowers/plans/*.md` for the first unchecked task box (runbook + prompt-v3); Builder shows a "No steps yet" guidance hint; chord/find image add buttons got accessible names and template buttons got plain-language tooltips (they were already in the Add step group); advanced Find options moved into a CollapsibleSection with a guided capture hint; selected step shows a summary (step.describe()) and Move/Fixed pages explain X/Y fields; Settings Behavior tab now owns click feedback/reduce motion and each settings tab has a guidance label; MainWindow Macros tab shows a "No macros yet" hint.
+- Lesson: verify plan assumptions against the code before implementing (chord/find image were already in the gallery; the real gap was names/tooltips). Also plan-expected summary text must match the actual `describe()` output.
+- Concrete automation improvement: add a plan-authoring/check step that confirms the "gap" exists in code before writing the RED test, to avoid speculative tests.

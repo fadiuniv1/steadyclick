@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.25.0
+
+- **Novice UI redesign:** the Builder shows a "No steps yet" guidance
+  hint when a macro has no steps; chord and find image buttons carry
+  plain-language accessible names, and template buttons describe
+  their effect in tooltips; advanced Find options are collapsed
+  behind a disclosure with a guided capture hint; the selected step
+  shows a summary, and the Move/Fixed pages explain the X/Y fields;
+  the Settings Behavior tab now groups click feedback and reduce
+  motion, and each settings tab has a guidance label; the MainWindow
+  macro library shows a "No macros yet" hint. The automation queue
+  rule now scans plan docs for the first unchecked task box.
+
 ## 1.24.0
 
 - **Recording Phase A completion:** recording now uses the design’s hard

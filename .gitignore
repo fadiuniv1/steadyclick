@@ -13,3 +13,5 @@ screenshot*.png
 *.log
 *.lock
 *.tmp
+
+.superpowers/

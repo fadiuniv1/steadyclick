@@ -235,6 +235,15 @@ Wait → find + click, Repeat fixed ×10), cumulative **duration
 estimates** on each row, and keyboard shortcuts (Ctrl+Z/Y undo/redo,
 Ctrl+D duplicate, Delete — see the `?` button).
 
+Novice notes: with no steps yet, the Builder shows a "No steps yet"
+hint; chord and find image steps are in the Add step group with
+plain-language accessible names; advanced Find options are collapsed
+behind a disclosure with a guided capture hint; the selected step
+shows a summary, and the Move/Fixed pages explain the X/Y fields; the
+Settings dialog's Behavior tab holds click feedback and reduce
+motion; the MainWindow macro library shows a "No macros yet" hint
+when empty.
+
 - **Record** — in the Builder, **Record** captures your mouse clicks,
   drags, and special keys behind a visible recording pill; **Stop &
   review** converts them to editable steps, Discard (or F12) throws
