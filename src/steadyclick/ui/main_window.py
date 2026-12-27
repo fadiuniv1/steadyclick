@@ -1685,23 +1685,23 @@ class MainWindow(QMainWindow):
     def _on_find_image(self) -> None:
         path = getattr(self, "_find_image_template_path", None)
         if not path:
-            QMessageBox.information(self, "Find image", "Pick a template image first.")
+            self.find_image_status.setText("Pick a template image first.")
             return
         region = self._pick_region()
         if region is None:
             return
         try:
-            from steadyclick.core.macro import load_image_frame, locate_template
+            from steadyclick.core.imaging import best_template_match
+            from steadyclick.core.screen import load_image_frame
 
             template = load_image_frame(path)
             frame = self.macro_runner.capture_region(region)
-            match = locate_template(frame, template, scales=(0.75, 1.0, 1.5), grayscale=True)
+            match = best_template_match(frame, template, scales=(0.75, 1.0, 1.5), grayscale=True)
         except Exception as exc:
-            QMessageBox.warning(self, "Find image failed", f"Could not search for image:\n{exc}")
+            self.find_image_status.setText(f"Find failed: {exc}")
             return
         if match is None:
             self.find_image_status.setText("No match found in the selected region.")
-            QMessageBox.information(self, "Find image", "No match found in the selected region.")
             return
         scale = frame.pixel_scale or 1.0
         gx = frame.origin_x + int(round(match.x / scale))
@@ -1710,11 +1710,6 @@ class MainWindow(QMainWindow):
         gh = max(1, int(round(match.height / scale)))
         self.find_image_status.setText(
             f"Match: score={match.score:.2f} at ({gx}, {gy}) size {gw}x{gh} (scale {match.scale:.2f})"
-        )
-        QMessageBox.information(
-            self,
-            "Image found",
-            f"Match found.\n\nScore: {match.score:.2f}\nPosition: ({gx}, {gy})\nSize: {gw}x{gh}\nScale: {match.scale:.2f}",
         )
 
     def closeEvent(self, event: QCloseEvent) -> None:  # noqa: N802 - Qt override

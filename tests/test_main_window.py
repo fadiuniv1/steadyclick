@@ -331,6 +331,7 @@ def _builder_add_click_delay(window, delay_ms=250):
 def test_macro_panel_add_remove_clear(rig, qtbot, monkeypatch):
     _, _, window = rig
     from PySide6.QtWidgets import QMessageBox
+
     from steadyclick.core.macro import DelayStep
 
     monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: QMessageBox.StandardButton.Yes)
@@ -720,6 +721,7 @@ def test_edit_hotkeys_button_emits_settings(rig, qtbot):
 def test_macro_profile_save_and_load(rig, qtbot, tmp_path, monkeypatch):
     mouse, clicker, window = rig
     from PySide6.QtWidgets import QMessageBox
+
     from steadyclick.core.profiles import MacroStore
 
     monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: QMessageBox.StandardButton.Yes)
@@ -1089,3 +1091,35 @@ def test_delete_profile_asks_for_confirmation(rig, monkeypatch):
     window._macro_delete_profile()
     assert called.get("asked") is True
     assert window.macro_store.list_names() == ["demo"]
+
+
+def test_find_image_no_match_does_not_show_modal(rig, monkeypatch, tmp_path):
+    _, _, window = rig
+    from PySide6.QtWidgets import QMessageBox
+
+    from steadyclick.core.macro import ScreenFrame
+
+    called = {}
+    monkeypatch.setattr(QMessageBox, "information", lambda *a, **k: called.setdefault("info", True))
+    monkeypatch.setattr(QMessageBox, "warning", lambda *a, **k: called.setdefault("warn", True))
+
+    window._find_image_template_path = str(tmp_path / "tpl.png")
+    monkeypatch.setattr(window, "_pick_region", lambda: (0, 0, 10, 10))
+    monkeypatch.setattr(
+        window.macro_runner,
+        "capture_region",
+        lambda region: ScreenFrame(
+            10, 10, ((0, 0, 0),) * 100, origin_x=0, origin_y=0, pixel_scale=1.0
+        ),
+    )
+
+    import steadyclick.core.imaging as imaging_mod
+    import steadyclick.core.screen as screen_mod
+
+    monkeypatch.setattr(screen_mod, "load_image_frame", lambda path: object())
+    monkeypatch.setattr(imaging_mod, "best_template_match", lambda *a, **k: None)
+
+    window._on_find_image()
+
+    assert called == {}
+    assert "no match" in window.find_image_status.text().lower()
