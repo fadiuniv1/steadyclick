@@ -246,6 +246,7 @@ class MainWindow(QMainWindow):
         self.tabs.addTab(self.scroll_area, "Autoclicker")
         self.tabs.addTab(macros_scroll, "Macros")
         self.tabs.addTab(self.advanced_page, "Advanced")
+        self.tabs.setCurrentWidget(macros_scroll)
         root.addWidget(self.tabs, 1)
 
         # Sticky action bar (always visible, even when scrolled deep).

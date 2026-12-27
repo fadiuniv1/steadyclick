@@ -272,11 +272,14 @@ def test_tabs_autoclicker_first_and_macros_on_own_tab(rig, qtbot):
     assert window.tabs.tabText(0) == "Autoclicker"
     assert window.tabs.tabText(1) == "Macros"
     assert window.tabs.tabText(2) == "Advanced"
-    assert window.tabs.currentIndex() == 0
+    # Macros is the default/focused screen (Macro Recorder style).
+    assert window.tabs.tabText(window.tabs.currentIndex()) == "Macros"
+    assert window.macro_step_list.isVisible() is True
+    window.tabs.setCurrentIndex(0)
+    QApplication.instance().processEvents()
     assert window.macro_step_list.isVisible() is False
     window.tabs.setCurrentIndex(1)
     QApplication.instance().processEvents()
-    assert window.macro_step_list.isVisible() is True
     assert window.macro_edit_button.isVisible() is True
 
 
@@ -303,9 +306,17 @@ def test_basic_controls_present_at_minimum_size(rig, qtbot):
     _, _, window = rig
     window.resize(480, 420)
     QApplication.instance().processEvents()
+    # Macro Recorder-style default: macro screen is the focused screen.
+    assert window.tabs.tabText(window.tabs.currentIndex()) == "Macros"
+    assert window.macro_record_button.isVisible() is True
+    assert window.macro_run_button.isVisible() is True
+    assert window.macro_step_list.isVisible() is True
+    assert window.panic_button.isVisible() is True
+    # Autoclicker controls remain reachable.
+    window.tabs.setCurrentWidget(window.scroll_area)
+    QApplication.instance().processEvents()
     assert window.start_stop_button.isVisible() is True
     assert window.interval_spin.isVisible() is True
-    assert window.panic_button.isVisible() is True
     # Scroll area exists so nothing is clipped away at small sizes.
     assert window.scroll_area is not None
 
