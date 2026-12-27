@@ -698,3 +698,19 @@ def test_find_selection_loads_controls(qtbot, tmp_path):
     assert dialog.find_w_spin.value() == 70
     assert dialog.find_tolerance_spin.value() == 9
     assert dialog.find_not_found_combo.currentData() == "stop"
+
+
+def test_builder_empty_steps_shows_guidance_hint(qtbot, tmp_path):
+    from PySide6.QtWidgets import QLabel
+
+    store = MacroStore(tmp_path / "macros.json")
+    dialog = MacroBuilderDialog(
+        steps=[],
+        runner=MacroRunner(FakeMouse(), FakeKeyboard(), screen=FakeScreen(ScreenFrame(0, 0, ()))),
+        store=store,
+        pick_region=lambda: None,
+    )
+    qtbot.addWidget(dialog)
+    hints = [w for w in dialog.findChildren(QLabel) if w.objectName() == "builderEmptyHint"]
+    assert hints, "expected builderEmptyHint label"
+    assert "No steps yet" in hints[0].text()

@@ -357,6 +357,13 @@ class MacroBuilderDialog(QDialog):
         self.step_list.model().rowsMoved.connect(lambda *_a: self._sync_from_list())
         self.step_list.currentItemChanged.connect(lambda *_a: self._on_selection_changed())
         layout.addWidget(self.step_list, 1)
+        self.builderEmptyHint = QLabel(
+            "No steps yet - use the Add step buttons to create your first step.",
+            self,
+        )
+        self.builderEmptyHint.setObjectName("builderEmptyHint")
+        self.builderEmptyHint.hide()
+        layout.addWidget(self.builderEmptyHint)
 
         move_row = QHBoxLayout()
         self.move_up_button = self._small_button("Move up", "builderMoveUp")
@@ -873,6 +880,8 @@ class MacroBuilderDialog(QDialog):
         return f"{step.describe()}  ·  +{estimate}"
 
     def _refresh_list(self, select_row: int | None = None) -> None:
+        if hasattr(self, "builderEmptyHint"):
+            self.builderEmptyHint.setVisible(not self._steps)
         self.step_list.clear()
         for index, step in enumerate(self._steps):
             item = QListWidgetItem(self._item_text(index))
