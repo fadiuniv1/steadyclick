@@ -523,3 +523,9 @@ ot isHidden() for construction-time visibility intent.
 - Shipped: pply_update now raises clear errors (not silent False) and, for Program Files installed builds, downloads/launches the Setup installer asset instead of failing to replace a protected exe; portable frozen builds still replace in place and restart. Main window shows installer-started vs restart messaging accordingly.
 - Lesson: in-place self-replace fails for Program Files installs (permissions/locked location) and the old code hid the reason by returning False; surfacing the exception made the fallback explicit.
 - Concrete automation improvement: add a mocked test that simulates installed-vs-portable apply_update branching (startfile/replace) so the installer path stays covered.
+
+## 2026-12-28 - Macro Recorder-style main flow (1.25.4)
+- run: task=macro-recorder-style-main-flow commit=PENDING tests=full-suite-pass failures=none next=weekly-automation
+- Shipped: main Macros tab primary actions now include Record (opens Builder and starts recording) plus Play/Stop labels; empty step-list hint is action-oriented. Kept existing objectNames for test compatibility.
+- Lesson: Macro Recorder's biggest UX win to copy is the mental model (Record→Edit→Play), not pixel cloning; small label/entry-point changes make the flow clearer without risky refactors.
+- Concrete automation improvement: add a UI smoke test that the main Macros panel exposes one obvious record/edit/play path and that Record opens the builder.

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.25.4
+
+- **Macro Recorder-style main flow:** Macros tab now exposes primary
+  **Record / Edit / Play / Stop** actions (Record opens the Builder and
+  starts recording). The step list empty hint is action-oriented ("Press
+  Record, or Edit to add steps manually.").
+
 ## 1.25.3
 
 - **Update fix:** in-place auto-update now surfaces real errors and, for

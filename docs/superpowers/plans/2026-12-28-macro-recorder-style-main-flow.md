@@ -93,22 +93,22 @@ git commit -m "fix(ui): make macro empty state action-oriented"
 
 ## Task 3: Version, docs, audit, ship
 
-- [ ] **Step 1: Bump version**
+- [x] **Step 1: Bump version**
 
 Set version to `1.25.4` in `pyproject.toml` and `src/steadyclick/__init__.py`.
 
-- [ ] **Step 2: Docs**
+- [x] **Step 2: Docs**
 
 Add `## 1.25.4` to `CHANGELOG.md` (Record/Edit/Play primary actions, action-oriented empty hint). 
 
-- [ ] **Step 3: Verification**
+- [x] **Step 3: Verification**
 
 Run: `python -m pytest -q`. Run: `python -m ruff check src tests` and `python -m ruff format --check src tests`.
 
-- [ ] **Step 4: Audit gate**
+- [x] **Step 4: Audit gate**
 
 Grep src/tests/docs for secrets/tokens/private keys/`api_key=`/`password=`/`secret=`, personal absolute paths, emails. Inventory logging/print. Confirm `git ls-files` has no junk. Any finding => stop.
 
-- [ ] **Step 5: Learnings + commit + push**
+- [x] **Step 5: Learnings + commit + push**
 
 Append a dated entry to `docs/automation/learnings.md`. Commit (`chore(release): bump to 1.25.4 and document macro recorder style flow`), push `origin main`, verify remote HEAD == local and tree clean.
