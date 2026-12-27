@@ -41,8 +41,11 @@ from PySide6.QtWidgets import (
 from steadyclick import __version__
 from steadyclick.core.clicker import Clicker, ClickerConfig
 from steadyclick.core.config import AppConfig
+from steadyclick.core.durations import format_duration_ms
 from steadyclick.core.keyboard import create_keyboard
 from steadyclick.core.macro import (
+    ChordStep,
+    DelayStep,
     Macro,
     MacroRunner,
 )
@@ -755,11 +758,18 @@ class MainWindow(QMainWindow):
                 dialog._insert_steps(list(result.steps))
             excluded = getattr(result, "skipped_excluded", 0)
             excluded_note = f", {excluded} excluded-app events ignored" if excluded else ""
+            total_ms = sum(
+                step.ms if isinstance(step, DelayStep) else step.hold_ms
+                for step in result.steps
+                if isinstance(step, (DelayStep, ChordStep))
+            )
+            total_text = format_duration_ms(total_ms) if result.steps else "0 ms"
             dialog.status_label.setText(
                 f"Recorded {len(result.steps)} steps "
-                f"({result.skipped_char_events} typed chars ignored, "
+                f"(total estimated duration {total_text}, "
+                f"{result.skipped_char_events} typed chars ignored, "
                 f"{result.dropped_events} moves/wheel dropped{excluded_note}). "
-                "Review before running."
+                "Typed text is not captured. Review before running."
             )
 
     def discard_recording(self) -> None:

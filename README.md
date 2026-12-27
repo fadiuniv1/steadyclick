@@ -239,7 +239,10 @@ Ctrl+D duplicate, Delete — see the `?` button).
   drags, and special keys behind a visible recording pill; **Stop &
   review** converts them to editable steps, Discard (or F12) throws
   them away. Typed characters are never recorded, and excluded apps
-  pause capture while in front.
+  pause capture while in front (the pill notes the exclusion). Recording
+  stops automatically after 60 s (hard max 5 min) or 10,000 raw events;
+  the review status reports the total estimated duration and that typed
+  text was not captured.
 - **Repeat** — runs the whole sequence 1–1000 times (hard cap).
 - **Run macro / Dry run / Stop macro** — explicit start only, also
   reachable with the `F10` (run) and `F11` (stop) hotkeys. Dry run

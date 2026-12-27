@@ -1001,4 +1001,6 @@ def test_recording_flow_inserts_steps_into_builder(rig, qtbot):
     QApplication.instance().processEvents()
     assert dialog.result_steps() == [ClickStep(MouseButton.LEFT, x=10, y=10)]
     assert "2" in dialog.status_label.text()  # skipped typed chars reported
+    assert "total estimated duration" in dialog.status_label.text()
+    assert "Typed text is not captured." in dialog.status_label.text()
     assert window._pill.isVisible() is False

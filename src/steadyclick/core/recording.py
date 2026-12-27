@@ -9,6 +9,7 @@ supply logical coordinates; conversion itself touches no OS APIs.
 from __future__ import annotations
 
 import contextlib
+import threading
 import time as _time
 from dataclasses import dataclass
 
@@ -28,6 +29,8 @@ _MIN_DELAY_MS = 50
 _QUANTIZE_MS = 10
 _CLICK_MAX_MOVE_PX = 5
 _CLICK_MAX_DURATION_MS = 500
+DEFAULT_MAX_DURATION_S = 60.0
+MAX_DURATION_S = 300.0
 
 
 @dataclass(frozen=True, slots=True)
@@ -198,14 +201,17 @@ class Recorder:
         clock=_time.monotonic,
         excluded_apps=(),
         foreground_app=None,
-        max_duration_s: float = 300.0,
+        max_duration_s: float = DEFAULT_MAX_DURATION_S,
         max_events: int = DEFAULT_MAX_STEPS,
+        timer_factory=None,
     ) -> None:
         self._factory = listener_factory or _default_listener_factory
         self._clock = clock
         self._foreground_app = foreground_app
-        self._max_duration_s = float(max_duration_s)
+        self._max_duration_s = min(float(max_duration_s), MAX_DURATION_S)
         self._max_events = int(max_events)
+        self._timer_factory = timer_factory or threading.Timer
+        self._duration_timer: threading.Timer | None = None
         self._excluded_apps = {str(a).strip().lower() for a in excluded_apps if str(a).strip()}
         self._events: list = []
         self._listeners: list = []
@@ -253,7 +259,15 @@ class Recorder:
         self._recording = True
         for listener in self._listeners:
             listener.start()
+        if self._max_duration_s > 0:
+            self._duration_timer = self._timer_factory(self._max_duration_s, self._auto_stop)
+            if hasattr(self._duration_timer, "start"):
+                self._duration_timer.start()
         return True
+
+    def _auto_stop(self) -> None:
+        if self._recording:
+            self._stop_listeners()
 
     def stop(self, *, drop_trailing_click: bool = False) -> RecordingResult:
         # Stop accepting events before snapshotting to avoid capturing the stop click.
@@ -284,6 +298,10 @@ class Recorder:
         if self._started_at is not None:
             self._last_elapsed_s = max(0.0, self._clock() - self._started_at)
         self._recording = False
+        if self._duration_timer is not None:
+            with contextlib.suppress(Exception):
+                self._duration_timer.cancel()
+            self._duration_timer = None
         for listener in self._listeners:
             with contextlib.suppress(Exception):
                 listener.stop()
@@ -304,16 +322,22 @@ class Recorder:
             return False
         return bool(current) and str(current).strip().lower() in self._excluded_apps
 
+    def is_excluded(self) -> bool:
+        """Public accessor used by the pill to show the exclusion state."""
+        return self._is_excluded()
+
     def _append(self, event) -> None:
         if not self._recording:
             return
         if self._is_excluded():
             self.skipped_excluded += 1
             return
-        if self.elapsed_s() > self._max_duration_s or len(self._events) >= self._max_events:
-            self._stop_listeners()  # caps reached: keep buffer for stop() conversion
+        if self.elapsed_s() > self._max_duration_s:
+            self._stop_listeners()  # duration cap reached: keep buffer for stop() conversion
             return
         self._events.append(event)
+        if len(self._events) >= self._max_events:
+            self._stop_listeners()  # event cap reached: keep buffer for stop() conversion
 
     @staticmethod
     def _logical(x, y) -> tuple[int, int]:

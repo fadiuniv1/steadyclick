@@ -1,7 +1,6 @@
-# Macro Recording — Design (not yet implemented)
+# Macro Recording — Design
 
-**Status:** design only (overnight plan Task 8, 2026-12-12). No recording
-code ships until a follow-up plan approves this design or a narrower one.
+**Status:** implemented (Phase A completion plan 2026-12-27).
 
 ## Intent
 

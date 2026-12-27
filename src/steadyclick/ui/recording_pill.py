@@ -67,9 +67,11 @@ class RecordingPill(QWidget):
         try:
             elapsed = float(recorder.elapsed_s())
             count = int(recorder.event_count)
+            excluded = bool(getattr(recorder, "is_excluded", lambda: False)())
         except Exception:
             return
         minutes = int(elapsed // 60)
         seconds = int(elapsed % 60)
-        self.label.setText(f"Recording {minutes}:{seconds:02d} - {count} events")
+        state = " (excluded app)" if excluded else ""
+        self.label.setText(f"Recording{state} {minutes}:{seconds:02d} - {count} events")
         self.dot_label.setText("REC" if int(elapsed * 2) % 2 == 0 else "   ")

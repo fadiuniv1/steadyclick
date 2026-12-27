@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.24.0
+
+- **Recording Phase A completion:** recording now uses the design’s hard
+  caps (default 60 s, hard max 5 min) and auto-stops at the event cap
+  (10,000 raw events). The pill notes when an excluded app is in the
+  foreground, and the post-record status reports the total estimated
+  duration plus the plain typing limitation (typed text is not
+  captured). The design doc status is updated to reflect the shipped
+  behavior.
+
 ## 1.23.0
 
 - **Macro run/stop hotkeys:** global `F10` runs the current macro and
