@@ -511,3 +511,9 @@ generalises.
 - Lesson: CollapsibleSection had no public title accessor; adding a tiny 	itle() getter kept the test clean. PySide6 isVisible() can be false before show in tests; assert 
 ot isHidden() for construction-time visibility intent.
 - Concrete automation improvement: include a small a11y-name/tooltip checklist for any new QPushButton added to main/settings dialogs.
+
+## 2026-12-28 - simple friendly main flow round 3 (1.25.2)
+- run: task=simple-friendly-main-flow-round3 commit=PENDING tests=full-suite-pass failures=none next=weekly-automation
+- Shipped: Macros tab "How it works: Record or Edit steps, then Play. Use Dry run to test safely." hint; confirmation (default No) before Clear steps / Delete profile; find-image results/errors shown inline in status label (no blocking modals) and fixed to use real load_image_frame/est_template_match API.
+- Lesson: the main-window "Find image" code path imported non-existent load_image_frame/locate_template from macro.py (real API: screen.load_image_frame + imaging.best_template_match) and was untested; adding a test exposed it. Patch in-method imports by monkeypatching the source module.
+- Concrete automation improvement: add a smoke test that exercises _on_find_image happy/no-match/error paths with monkeypatched capture/match to prevent dead import paths.

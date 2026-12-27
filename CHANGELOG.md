@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.25.2
+
+- **Simple & friendly main flow (round 3):** Macros tab shows a "How it
+  works: Record or Edit steps, then Play" hint; clearing steps or
+  deleting a saved profile now asks for confirmation (default No);
+  "Find image on screen" reports no-match/success/errors inline in the
+  status label (no blocking modals) and uses the correct template-match
+  API.
+
 ## 1.25.1
 
 - **Novice UI papercuts (round 2):** removed duplicate hotkeys guidance
