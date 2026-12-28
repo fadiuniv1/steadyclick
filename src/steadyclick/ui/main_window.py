@@ -656,15 +656,6 @@ class MainWindow(QMainWindow):
         quick_add.addStretch(1)
         layout.addLayout(quick_add)
 
-        how_hint = QLabel(
-            "How it works: Record or Edit steps, then Play. Use Dry run to test safely.",
-            self,
-            objectName="macroHowItWorksHint",
-        )
-        how_hint.setWordWrap(True)
-        self.macro_how_it_works_hint = how_hint
-        layout.addWidget(how_hint)
-
         self.macro_step_list = QListWidget(self, objectName="macroStepList")
         self.macro_step_list.setAccessibleName("Macro steps")
         self.macro_step_list.setMinimumHeight(220)
@@ -912,10 +903,13 @@ class MainWindow(QMainWindow):
         return tuple(self._macro_steps)
 
     def _macro_refresh_list(self, select_row: int | None = None) -> None:
+        from steadyclick.core.macro import step_display_label
+
         self.macro_step_list.clear()
         for step in self._macro_steps:
-            item = QListWidgetItem(step.describe())
+            item = QListWidgetItem(step_display_label(step))
             item.setData(Qt.ItemDataRole.UserRole, step)
+            item.setToolTip(step.describe())
             self.macro_step_list.addItem(item)
         if select_row is not None and 0 <= select_row < len(self._macro_steps):
             self.macro_step_list.setCurrentRow(select_row)

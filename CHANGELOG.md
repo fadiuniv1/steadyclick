@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.25.7
+
+- **Cleaner macro action list:** removed redundant banner, kept the
+  step list as the main focus.
+- **Human-friendly step labels:** macro lists show simple action labels
+  (no raw coordinate dumps); full details remain in tooltips/describe.
+
 ## 1.25.6
 
 - **Simpler Macro Recorder-style main screen:** Macros is now the default

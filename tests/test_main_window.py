@@ -1058,12 +1058,11 @@ def test_find_image_buttons_have_accessible_names(rig):
     assert window.find_image_test_button.toolTip()
 
 
-def test_macros_tab_shows_record_edit_play_hint(rig):
+def test_macro_screen_is_compact_and_action_focused(rig):
     _, _, window = rig
-    labels = [w for w in window.findChildren(QLabel) if w.objectName() == "macroHowItWorksHint"]
-    assert labels
-    text = labels[0].text().lower()
-    assert "record" in text and "edit" in text and "play" in text
+    # main screen should keep action list dominant; no redundant how-it-works banner
+    hints = [w for w in window.findChildren(QLabel) if w.objectName() == "macroHowItWorksHint"]
+    assert not hints or hints[0].isHidden()
 
 
 def test_clear_steps_asks_for_confirmation(rig, monkeypatch):
@@ -1180,6 +1179,22 @@ def test_macro_panel_has_pixel_and_image_search_quick_add(rig):
     assert dialog is not None
     assert isinstance(dialog._steps[-1], ImageMatchStep)
     dialog.reject()
+
+
+def test_macro_list_uses_human_friendly_labels_not_coord_dumps(rig):
+    _, _, window = rig
+    from steadyclick.core.macro import ClickStep, MoveStep
+
+    window._set_macro_steps([ClickStep(x=120, y=340), MoveStep(x=10, y=20)])
+    texts = [window.macro_step_list.item(i).text() for i in range(window.macro_step_list.count())]
+    assert any("Click" in t for t in texts)
+    assert all("(120, 340)" not in t for t in texts)
+    assert all("(10, 20)" not in t for t in texts)
+    # details still available via tooltip
+    tooltips = [
+        window.macro_step_list.item(i).toolTip() for i in range(window.macro_step_list.count())
+    ]
+    assert any("120" in t and "340" in t for t in tooltips)
 
 
 def test_macro_empty_hint_mentions_record(rig):

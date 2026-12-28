@@ -536,3 +536,10 @@ ot isHidden() for construction-time visibility intent.
 - Shipped: Macros tab is the default/focused screen; macro panel simplified to recorder toolbar + larger action list + status, with repeat/profile/saved-library controls moved into a collapsed "Manage macros" section; added quick Pixel search / Image search buttons that open Builder and add the step.
 - Lesson: hiding management controls behind a collapsed section kept existing tests working because they click widgets directly; the only test that needed updating was one that assumed Autoclicker was the default visible tab. ImageMatchStep() defaulted to an empty template and crashed the builder add-image path; a safe default template name fixed it.
 - Concrete automation improvement: add a GUI smoke test that clicks every "Add step"/quick-add control in Builder and main panel to catch default-constructor regressions.
+
+
+## 2026-12-29 - Macro Recorder action list polish (1.25.7)
+- run: task=macro-recorder-action-list-polish commit=1.25.7 tests=full-suite-pass failures=none next=weekly-automation
+- Shipped: removed redundant macro "How it works" banner so the action list is the focus; added `step_display_label()` and switched main/builder macro lists to human-friendly labels (no raw coordinate dumps) while keeping `describe()` for tooltips/details.
+- Lesson: keep `describe()` as the detailed contract and add a separate display-label function for list UIs; this avoids breaking existing describe() tests while making the list readable.
+- Concrete automation improvement: add a UI test that asserts no raw coordinate tuple appears in macro list item text for fixed-position steps.

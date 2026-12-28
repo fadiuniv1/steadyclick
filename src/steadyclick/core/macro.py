@@ -282,6 +282,25 @@ class SectionStep:
         return f"Section: {self.name}"
 
 
+def step_display_label(step) -> str:
+    """Short human-friendly label for list UIs (no raw coordinate dumps)."""
+    if isinstance(step, ClickStep):
+        if step.x is None or step.y is None:
+            return f"Click {step.button.value}"
+        return f"Click {step.button.value} (fixed position)"
+    if isinstance(step, MoveStep):
+        return "Move mouse"
+    if isinstance(step, FindColorStep):
+        n = len(step.palette)
+        suffix = "s" if n != 1 else ""
+        return f"Pixel search ({n} color{suffix}) \u2192 click {step.button.value}"
+    if isinstance(step, ImageMatchStep):
+        return f"Image search \u2192 click {step.button.value}"
+    if isinstance(step, SectionStep):
+        return step.describe()
+    return step.describe()
+
+
 MacroStep = (
     ClickStep
     | KeyStep

@@ -898,6 +898,8 @@ class MacroBuilderDialog(QDialog):
         return list(self._steps)
 
     def _item_text(self, index: int) -> str:
+        from steadyclick.core.macro import step_display_label
+
         step = self._steps[index]
         total_ms = 0
         unknown = False
@@ -910,7 +912,7 @@ class MacroBuilderDialog(QDialog):
                 unknown = True
                 break
         estimate = "…" if unknown else format_duration_ms(total_ms)
-        return f"{step.describe()}  ·  +{estimate}"
+        return f"{step_display_label(step)}  ·  +{estimate}"
 
     def _refresh_list(self, select_row: int | None = None) -> None:
         if hasattr(self, "builderEmptyHint"):
