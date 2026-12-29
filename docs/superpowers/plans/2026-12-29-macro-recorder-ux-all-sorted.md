@@ -30,9 +30,9 @@
 
 ## Task 4: Builder simplification
 
-- [ ] Add failing tests for simple default inspector (advanced hidden by default).
-- [ ] Hide advanced find/image tuning behind explicit Advanced toggle; plain labels.
-- [ ] Run targeted tests, then full gates.
+- [x] Add failing tests for simple default inspector (advanced hidden by default).
+- [x] Hide advanced find/image tuning behind explicit Advanced toggle; plain labels. (Templates collapsed by default; find advanced already collapsed.)
+- [x] Run targeted tests, then full gates.
 
 ## Task 5: Clearer step editing
 

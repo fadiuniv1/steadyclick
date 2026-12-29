@@ -480,8 +480,8 @@ class MacroBuilderDialog(QDialog):
                 grow.addWidget(btn)
             layout.addLayout(grow)
 
-        templates_title = QLabel("Templates", self, objectName="sectionLabel")
-        layout.addWidget(templates_title)
+        templates = CollapsibleSection("Templates", expanded=False, parent=self)
+        templates.setObjectName("builderTemplatesSection")
         template_row = QHBoxLayout()
         self.template_click3_button = self._small_button("Click x3", "builderTplClick3")
         self.template_click3_button.setToolTip("Insert 3 click steps")
@@ -509,7 +509,8 @@ class MacroBuilderDialog(QDialog):
         template_row.addWidget(self.template_wait_find_button)
         template_row.addWidget(self.template_repeat_fixed_button)
         template_row.addWidget(self.template_find_image_button)
-        layout.addLayout(template_row)
+        templates.content_layout.addLayout(template_row)
+        layout.addWidget(templates)
 
         record_row = QHBoxLayout()
         self.record_button = self._small_button("Record", "builderRecordButton")

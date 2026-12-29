@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.25.12
+
+- **Simpler Builder:** templates moved into a collapsed section to
+  reduce clutter while keeping actions available.
+
 ## 1.25.11
 
 - **Guided quick-add focus:** Pixel/Image search quick-add now focuses

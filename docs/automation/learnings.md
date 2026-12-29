@@ -571,3 +571,10 @@ ot isHidden() for construction-time visibility intent.
 - Shipped: Pixel/Image search quick-add focuses the next setup button in Macro Builder (safe, non-modal guidance).
 - Lesson: auto-opening modal pickers is risky for headless tests; focusing the next action gives guidance without blocking.
 - Concrete automation improvement: add a test-safe picker seam (no-op in tests) before attempting auto-launch guided capture.
+
+
+## 2026-12-30 - Builder templates collapse (1.25.12)
+- run: task=builder-simplification commit=1.25.12 tests=full-suite-pass failures=none next=macro-recorder-ux-all-sorted
+- Shipped: collapsed Builder Templates into a closed-by-default section to reduce clutter.
+- Lesson: collapsing secondary builder actions preserves power while making the default path simpler.
+- Concrete automation improvement: add a builder layout test asserting Templates section is collapsed by default.
