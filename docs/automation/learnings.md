@@ -550,3 +550,10 @@ ot isHidden() for construction-time visibility intent.
 - Shipped: Pixel search / Image search quick-add buttons now select the new step and show next-step guidance in the Macro Builder status line.
 - Lesson: after quick-add actions, an explicit "Next: ..." status removes ambiguity without forcing popups or auto-capture.
 - Concrete automation improvement: add a GUI test that quick-add actions leave a non-empty guidance status for unconfigured search steps.
+
+
+## 2026-12-29 - Post-record review bar (1.25.9)
+- run: task=post-record-review commit=1.25.9 tests=full-suite-pass failures=none next=macro-recorder-ux-all-sorted
+- Shipped: Macro Builder shows a post-record review bar with recorded-step count and Undo recording action after recording stops.
+- Lesson: a small explicit review action after recording makes the Record->Edit->Play flow clearer than status text alone.
+- Concrete automation improvement: add a test that stops a fake recording and asserts the undo-review control appears with the recorded count.

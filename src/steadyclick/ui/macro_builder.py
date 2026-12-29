@@ -308,6 +308,19 @@ class MacroBuilderDialog(QDialog):
         self.status_label.setWordWrap(True)
         self.status_label.setObjectName("sectionHint")
         right.addWidget(self.status_label)
+        self.post_record_row = QWidget(self)
+        self.post_record_row.setObjectName("builderPostRecordRow")
+        post_row = QHBoxLayout(self.post_record_row)
+        post_row.setContentsMargins(0, 0, 0, 0)
+        self.post_record_label = QLabel("", self, objectName="builderPostRecordLabel")
+        self.post_record_label.setWordWrap(True)
+        self.undo_recording_button = self._small_button("Undo recording", "builderUndoRecording")
+        self.undo_recording_button.clicked.connect(self._undo_last_recording)
+        post_row.addWidget(self.post_record_label, 1)
+        post_row.addWidget(self.undo_recording_button)
+        self.post_record_row.setVisible(False)
+        self._last_recorded_count = 0
+        right.addWidget(self.post_record_row)
         self._buttons = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel, parent=self
         )
@@ -1061,6 +1074,32 @@ class MacroBuilderDialog(QDialog):
             self.record_button.setAccessibleName(
                 "Stop recording and review" if active else "Record macro actions"
             )
+        if active and hasattr(self, "post_record_row"):
+            self.post_record_row.setVisible(False)
+
+    def show_post_record_review(self, count: int) -> None:
+        self._last_recorded_count = max(0, int(count))
+        if self._last_recorded_count <= 0:
+            if hasattr(self, "post_record_row"):
+                self.post_record_row.setVisible(False)
+            return
+        if hasattr(self, "post_record_label"):
+            self.post_record_label.setText(
+                f"Recorded {self._last_recorded_count} steps. Review them, then Play or Save."
+            )
+        if hasattr(self, "post_record_row"):
+            self.post_record_row.setVisible(True)
+
+    def _undo_last_recording(self) -> None:
+        n = min(self._last_recorded_count, len(self._steps))
+        if n <= 0:
+            return
+        del self._steps[len(self._steps) - n :]
+        self._last_recorded_count = 0
+        if hasattr(self, "post_record_row"):
+            self.post_record_row.setVisible(False)
+        self._refresh_list(select_row=len(self._steps) - 1 if self._steps else None)
+        self.status_label.setText("Recording undone.")
 
     def _insert_steps(self, steps) -> None:
         if not steps:

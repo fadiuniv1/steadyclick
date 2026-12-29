@@ -810,6 +810,9 @@ class MainWindow(QMainWindow):
             dialog.set_recording_state(False)
             if result.steps:
                 dialog._insert_steps(list(result.steps))
+                dialog.show_post_record_review(len(result.steps))
+            else:
+                dialog.show_post_record_review(0)
             excluded = getattr(result, "skipped_excluded", 0)
             excluded_note = f", {excluded} excluded-app events ignored" if excluded else ""
             total_ms = sum(

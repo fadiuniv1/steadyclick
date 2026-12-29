@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.25.9
+
+- **Post-record review:** after recording stops, Macro Builder shows a
+  review bar with recorded-step count and an Undo recording action.
+
 ## 1.25.8
 
 - **Guided Pixel/Image search quick-add:** quick-add buttons now select
