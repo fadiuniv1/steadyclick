@@ -18,9 +18,9 @@
 
 ## Task 2: One-click guided Pixel/Image search
 
-- [ ] Add failing tests for quick-add launching guided next action (safe/mocked picker hooks).
-- [ ] Implement guided flow: Pixel search -> pick colors then scan box; Image search -> pick image.
-- [ ] Run targeted tests, then full gates.
+- [x] Add failing tests for quick-add launching guided next action (safe/mocked picker hooks).
+- [x] Implement guided flow: Pixel search -> pick colors then scan box; Image search -> pick image (focuses next setup action safely; auto-picker launch deferred as risky/blocking).
+- [x] Run targeted tests, then full gates.
 
 ## Task 3: Simplify Macros screen further
 

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.25.11
+
+- **Guided quick-add focus:** Pixel/Image search quick-add now focuses
+  the next setup action in the Macro Builder.
+
 ## 1.25.10
 
 - **Simpler Macros toolbar:** Record/Edit/Play/Stop stay primary; Dry run

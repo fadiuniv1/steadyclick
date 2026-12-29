@@ -870,6 +870,8 @@ class MainWindow(QMainWindow):
             self._builder_dialog.status_label.setText(
                 "Next: pick object colors, then pick the scan box."
             )
+            if hasattr(self._builder_dialog, "find_pick_object_button"):
+                self._builder_dialog.find_pick_object_button.setFocus()
 
     def _macro_add_image_search(self) -> None:
         self._open_macro_builder()
@@ -880,6 +882,8 @@ class MainWindow(QMainWindow):
             self._builder_dialog.status_label.setText(
                 "Next: pick an image template and the scan area."
             )
+            if hasattr(self._builder_dialog, "find_pick_image_button"):
+                self._builder_dialog.find_pick_image_button.setFocus()
 
     def _open_macro_builder(self) -> None:
         if self._builder_dialog is not None:

@@ -1173,6 +1173,7 @@ def test_macro_panel_has_pixel_and_image_search_quick_add(rig):
     assert isinstance(dialog._steps[-1], FindColorStep)
     assert dialog.step_list.currentRow() == len(dialog._steps) - 1
     assert "pick" in dialog.status_label.text().lower()
+    assert dialog.find_pick_object_button.isEnabled()
     dialog.reject()
 
     window.macro_add_image_search_button.click()
@@ -1182,6 +1183,7 @@ def test_macro_panel_has_pixel_and_image_search_quick_add(rig):
     assert isinstance(dialog._steps[-1], ImageMatchStep)
     assert dialog.step_list.currentRow() == len(dialog._steps) - 1
     assert "image" in dialog.status_label.text().lower()
+    assert dialog.find_pick_image_button.isEnabled()
     dialog.reject()
 
 

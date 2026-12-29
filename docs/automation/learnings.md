@@ -564,3 +564,10 @@ ot isHidden() for construction-time visibility intent.
 - Shipped: kept Record/Edit/Play/Stop as the primary Macros toolbar and moved Dry run to the secondary add-step row.
 - Lesson: primary actions stand out more when secondary actions share a separate, quieter row.
 - Concrete automation improvement: add a layout smoke test asserting primary macro toolbar contains only Record/Edit/Play/Stop in order.
+
+
+## 2026-12-30 - Guided quick-add focus (1.25.11)
+- run: task=guided-pixel-image-quick-add-focus commit=1.25.11 tests=full-suite-pass failures=none next=macro-recorder-ux-all-sorted
+- Shipped: Pixel/Image search quick-add focuses the next setup button in Macro Builder (safe, non-modal guidance).
+- Lesson: auto-opening modal pickers is risky for headless tests; focusing the next action gives guidance without blocking.
+- Concrete automation improvement: add a test-safe picker seam (no-op in tests) before attempting auto-launch guided capture.
