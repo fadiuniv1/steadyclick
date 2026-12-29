@@ -71,8 +71,15 @@ report, appends it to learnings, and stops. It does not invent features.
      skip the run and note it in learnings.
    - Read this runbook, `learnings.md`, the latest plan in
      `docs/superpowers/plans/`, `CHANGELOG.md`, and `README.md` roadmap
-     notes.
-2. **Pick one item** from the queue (first unfinished — scan plan docs for the first unchecked task box). Write its plan
+     notes. Also read
+     `docs/superpowers/plans/2026-12-29-self-enhancing-ui-automation-plan.md`
+     and the active queue
+     `docs/superpowers/plans/2026-12-29-macro-recorder-ux-all-sorted.md`.
+   - Use tools/skills/subagents: use `rg`/read/edit/write/shell/git for evidence;
+     use an `explore` subagent to map code/tests before editing; load skills
+     `test-driven-development`, `verification-before-completion`,
+     `frontend-ui-engineering` (and debugging/code-review skills when needed).
+2. **Pick one item** from the queue (first unfinished — scan plan docs for the first unchecked task box, preferring the active sorted UX queue). Write its plan
    to `docs/superpowers/plans/YYYY-MM-DD-<slug>-plan.md` *before*
    touching code, following the house plan format (goal, architecture,
    global constraints, review focus, TDD tasks, audit gate, push task).
@@ -94,11 +101,16 @@ report, appends it to learnings, and stops. It does not invent features.
    message (`feat(scope): …`, no PII/secrets in the message), push
    `origin main` (never force-push). Verify `git ls-remote origin`
    matches local HEAD and the tree is clean.
-8. **Self-enhance:** append a dated entry to `learnings.md` (what
-   shipped, what was slow/broken, what to do differently) and, if the
-   lesson generalises, amend this runbook in the same commit or a
-   follow-up `docs(automation): …` commit. The user reviews these via
-   git history.
+8. **Self-enhance (prepare next run):** append a dated entry to
+   `learnings.md` (what shipped, what was slow/broken, what to do
+   differently) and, if the lesson generalises, amend this runbook in the
+   same commit or a follow-up `docs(automation): …` commit. Mark the
+   completed task `[x]` in the active queue plan. If the next step is
+   unclear, use an `explore` subagent to audit UI gaps and append 1-3
+   small testable checkbox tasks (with file anchors) to
+   `docs/superpowers/plans/2026-12-29-macro-recorder-ux-all-sorted.md`
+   so the next automation knows exactly what to do. The user reviews
+   these via git history.
 
 ## Guardrails (a run may never weaken these)
 
