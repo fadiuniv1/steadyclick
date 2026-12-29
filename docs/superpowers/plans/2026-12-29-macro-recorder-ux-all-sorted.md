@@ -24,9 +24,9 @@
 
 ## Task 3: Simplify Macros screen further
 
-- [ ] Add failing tests for compact macro toolbar/layout (Record/Edit/Play/Stop primary).
-- [ ] Move Dry run/Add-step secondary; keep action list dominant.
-- [ ] Run targeted tests, then full gates.
+- [x] Add failing tests for compact macro toolbar/layout (Record/Edit/Play/Stop primary).
+- [x] Move Dry run/Add-step secondary; keep action list dominant.
+- [x] Run targeted tests, then full gates.
 
 ## Task 4: Builder simplification
 

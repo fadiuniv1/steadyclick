@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.25.10
+
+- **Simpler Macros toolbar:** Record/Edit/Play/Stop stay primary; Dry run
+  and quick-add actions sit on a secondary row.
+
 ## 1.25.9
 
 - **Post-record review:** after recording stops, Macro Builder shows a

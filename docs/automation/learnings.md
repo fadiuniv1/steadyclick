@@ -557,3 +557,10 @@ ot isHidden() for construction-time visibility intent.
 - Shipped: Macro Builder shows a post-record review bar with recorded-step count and Undo recording action after recording stops.
 - Lesson: a small explicit review action after recording makes the Record->Edit->Play flow clearer than status text alone.
 - Concrete automation improvement: add a test that stops a fake recording and asserts the undo-review control appears with the recorded count.
+
+
+## 2026-12-29 - Macros toolbar simplification (1.25.10)
+- run: task=macros-toolbar-simplification commit=1.25.10 tests=full-suite-pass failures=none next=macro-recorder-ux-all-sorted
+- Shipped: kept Record/Edit/Play/Stop as the primary Macros toolbar and moved Dry run to the secondary add-step row.
+- Lesson: primary actions stand out more when secondary actions share a separate, quieter row.
+- Concrete automation improvement: add a layout smoke test asserting primary macro toolbar contains only Record/Edit/Play/Stop in order.

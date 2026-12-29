@@ -630,7 +630,6 @@ class MainWindow(QMainWindow):
         ):
             toolbar.addWidget(btn)
         toolbar.addStretch(1)
-        toolbar.addWidget(self.macro_dry_run_button)
         layout.addLayout(toolbar)
 
         quick_add = QHBoxLayout()
@@ -654,6 +653,7 @@ class MainWindow(QMainWindow):
         quick_add.addWidget(self.macro_add_pixel_search_button)
         quick_add.addWidget(self.macro_add_image_search_button)
         quick_add.addStretch(1)
+        quick_add.addWidget(self.macro_dry_run_button)
         layout.addLayout(quick_add)
 
         self.macro_step_list = QListWidget(self, objectName="macroStepList")
