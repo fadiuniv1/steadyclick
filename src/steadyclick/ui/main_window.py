@@ -864,6 +864,9 @@ class MainWindow(QMainWindow):
             self._builder_dialog.raise_()
             self._builder_dialog.activateWindow()
             self._builder_dialog.add_find_button.click()
+            self._builder_dialog.status_label.setText(
+                "Next: pick object colors, then pick the scan box."
+            )
 
     def _macro_add_image_search(self) -> None:
         self._open_macro_builder()
@@ -871,6 +874,9 @@ class MainWindow(QMainWindow):
             self._builder_dialog.raise_()
             self._builder_dialog.activateWindow()
             self._builder_dialog.add_image_button.click()
+            self._builder_dialog.status_label.setText(
+                "Next: pick an image template and the scan area."
+            )
 
     def _open_macro_builder(self) -> None:
         if self._builder_dialog is not None:

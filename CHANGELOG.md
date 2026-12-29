@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.25.8
+
+- **Guided Pixel/Image search quick-add:** quick-add buttons now select
+  the new step and show clear next-step guidance in the Macro Builder.
+
 ## 1.25.7
 
 - **Cleaner macro action list:** removed redundant banner, kept the

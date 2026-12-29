@@ -1171,6 +1171,8 @@ def test_macro_panel_has_pixel_and_image_search_quick_add(rig):
     dialog = window._builder_dialog
     assert dialog is not None
     assert isinstance(dialog._steps[-1], FindColorStep)
+    assert dialog.step_list.currentRow() == len(dialog._steps) - 1
+    assert "pick" in dialog.status_label.text().lower()
     dialog.reject()
 
     window.macro_add_image_search_button.click()
@@ -1178,6 +1180,8 @@ def test_macro_panel_has_pixel_and_image_search_quick_add(rig):
     dialog = window._builder_dialog
     assert dialog is not None
     assert isinstance(dialog._steps[-1], ImageMatchStep)
+    assert dialog.step_list.currentRow() == len(dialog._steps) - 1
+    assert "image" in dialog.status_label.text().lower()
     dialog.reject()
 
 

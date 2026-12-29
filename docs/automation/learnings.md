@@ -543,3 +543,10 @@ ot isHidden() for construction-time visibility intent.
 - Shipped: removed redundant macro "How it works" banner so the action list is the focus; added `step_display_label()` and switched main/builder macro lists to human-friendly labels (no raw coordinate dumps) while keeping `describe()` for tooltips/details.
 - Lesson: keep `describe()` as the detailed contract and add a separate display-label function for list UIs; this avoids breaking existing describe() tests while making the list readable.
 - Concrete automation improvement: add a UI test that asserts no raw coordinate tuple appears in macro list item text for fixed-position steps.
+
+
+## 2026-12-29 - Guided Pixel/Image quick-add (1.25.8)
+- run: task=guided-pixel-image-quick-add commit=1.25.8 tests=full-suite-pass failures=none next=weekly-automation
+- Shipped: Pixel search / Image search quick-add buttons now select the new step and show next-step guidance in the Macro Builder status line.
+- Lesson: after quick-add actions, an explicit "Next: ..." status removes ambiguity without forcing popups or auto-capture.
+- Concrete automation improvement: add a GUI test that quick-add actions leave a non-empty guidance status for unconfigured search steps.
