@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.25.13
+
+- **Clearer step editing:** Macro Builder shows selected step position
+  (Step N of M) and step details, with edit actions disabled when no
+  step is selected.
+
 ## 1.25.12
 
 - **Simpler Builder:** templates moved into a collapsed section to

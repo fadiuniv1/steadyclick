@@ -775,3 +775,43 @@ def test_move_and_fixed_field_labels(builder):
     assert "fixedFieldHint" in labels
     assert "X" in labels["fixedFieldHint"].text()
     assert "Y" in labels["fixedFieldHint"].text()
+
+
+def test_selected_step_shows_position_and_details(builder):
+    from PySide6.QtWidgets import QLabel
+
+    dialog, *_ = builder
+    _select(dialog, 0)
+    pos = [w for w in dialog.findChildren(QLabel) if w.objectName() == "builderStepPosition"]
+    assert pos
+    assert pos[0].text() == "Step 1 of 2"
+    summary = [w for w in dialog.findChildren(QLabel) if w.objectName() == "builderStepSummary"]
+    assert summary
+    assert "Click" in summary[0].text()
+    assert dialog.duplicate_button.isEnabled()
+    assert dialog.delete_button.isEnabled()
+
+    _select(dialog, 1)
+    assert pos[0].text() == "Step 2 of 2"
+    assert "Wait 250 ms" in summary[0].text()
+
+
+def test_no_selection_shows_clear_edit_state(qtbot, tmp_path):
+    from PySide6.QtWidgets import QLabel
+
+    dialog = MacroBuilderDialog(
+        steps=[],
+        runner=MacroRunner(FakeMouse(), FakeKeyboard()),
+        store=MacroStore(tmp_path / "macros.json"),
+    )
+    qtbot.addWidget(dialog)
+    dialog.show()
+    pos = [w for w in dialog.findChildren(QLabel) if w.objectName() == "builderStepPosition"]
+    assert pos
+    assert pos[0].text() == "No step selected"
+    summary = [w for w in dialog.findChildren(QLabel) if w.objectName() == "builderStepSummary"]
+    assert summary
+    assert "Select a step" in summary[0].text()
+    assert not dialog.duplicate_button.isEnabled()
+    assert not dialog.delete_button.isEnabled()
+    dialog.close()

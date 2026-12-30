@@ -301,8 +301,13 @@ class MacroBuilderDialog(QDialog):
         self.inspector_stack = QStackedWidget(self)
         self._build_pages()
         right.addWidget(self.inspector_stack, 1)
+        self.builderStepPosition = QLabel("", self)
+        self.builderStepPosition.setObjectName("builderStepPosition")
+        self.builderStepPosition.setProperty("class", "muted")
+        right.addWidget(self.builderStepPosition)
         self.builderStepSummary = QLabel("", self)
         self.builderStepSummary.setObjectName("builderStepSummary")
+        self.builderStepSummary.setWordWrap(True)
         right.addWidget(self.builderStepSummary)
         self.status_label = QLabel("", self)
         self.status_label.setWordWrap(True)
@@ -1236,18 +1241,23 @@ class MacroBuilderDialog(QDialog):
         self.delete_button.setEnabled(has)
         self.move_up_button.setEnabled(index > 0)
         self.move_down_button.setEnabled(0 <= index < len(self._steps) - 1)
-        if has:
-            self._load_current_inspector()
+        self._load_current_inspector()
         self._apply_section_visibility()
 
     def _load_current_inspector(self) -> None:
         index = self._selected_index()
+        total = len(self._steps)
+        if hasattr(self, "builderStepPosition"):
+            if index < 0 or index >= total:
+                self.builderStepPosition.setText("No step selected")
+            else:
+                self.builderStepPosition.setText(f"Step {index + 1} of {total}")
         if hasattr(self, "builderStepSummary"):
-            if index < 0:
+            if index < 0 or index >= total:
                 self.builderStepSummary.setText("Select a step to see its details.")
             else:
                 self.builderStepSummary.setText(self._steps[index].describe())
-        if index < 0:
+        if index < 0 or index >= total:
             return
         self._inspector_checkpoint_pending = True
         step = self._steps[index]

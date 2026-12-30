@@ -578,3 +578,10 @@ ot isHidden() for construction-time visibility intent.
 - Shipped: collapsed Builder Templates into a closed-by-default section to reduce clutter.
 - Lesson: collapsing secondary builder actions preserves power while making the default path simpler.
 - Concrete automation improvement: add a builder layout test asserting Templates section is collapsed by default.
+
+
+## 2026-12-30 - Clearer step editing details (1.25.13)
+- run: task=clearer-step-editing commit=1.25.13 tests=full-suite-pass failures=none next=macro-recorder-ux-task-6-autoclicker-declutter
+- Shipped: Macro Builder now shows "Step N of M" plus step details; edit actions are disabled when no step is selected.
+- Lesson: selection UI must update on no-selection state too (not only when a row is selected).
+- Concrete automation improvement: add a builder test for empty/no-selection state on every new inspector label.

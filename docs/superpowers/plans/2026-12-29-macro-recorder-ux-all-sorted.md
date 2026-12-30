@@ -36,9 +36,9 @@
 
 ## Task 5: Clearer step editing
 
-- [ ] Add failing tests for selected-step details (step N of M + detail text) and edit controls visibility.
-- [ ] Implement selected-step details panel/labels; keep coords in details not list.
-- [ ] Run targeted tests, then full gates.
+- [x] Add failing tests for selected-step details (step N of M + detail text) and edit controls visibility.
+- [x] Implement selected-step details panel/labels; keep coords in details not list.
+- [x] Run targeted tests, then full gates.
 
 ## Task 6: Autoclicker tab declutter
 
