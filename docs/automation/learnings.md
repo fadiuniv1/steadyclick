@@ -585,3 +585,10 @@ ot isHidden() for construction-time visibility intent.
 - Shipped: Macro Builder now shows "Step N of M" plus step details; edit actions are disabled when no step is selected.
 - Lesson: selection UI must update on no-selection state too (not only when a row is selected).
 - Concrete automation improvement: add a builder test for empty/no-selection state on every new inspector label.
+
+
+## 2026-12-30 - Autoclicker tab declutter (1.25.14)
+- run: task=autoclicker-tab-declutter commit=1.25.14 tests=full-suite-pass failures=none next=macro-recorder-ux-task-7-trust-safety-polish
+- Shipped: moved Autoclicker mode/pattern/limits into a collapsed Options section; kept interval and button primary.
+- Lesson: collapsing secondary controls works safely when widgets keep stable objectNames and tests set values programmatically.
+- Concrete automation improvement: when decluttering, add a visibility test for the new collapsed section and keep widget IDs stable.

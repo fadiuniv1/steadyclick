@@ -42,9 +42,9 @@
 
 ## Task 6: Autoclicker tab declutter
 
-- [ ] Add failing tests for essential-first layout (interval/start primary; options collapsed).
-- [ ] Group burst/limits/pattern/position into collapsed Options.
-- [ ] Run targeted tests, then full gates.
+- [x] Add failing tests for essential-first layout (interval/start primary; options collapsed).
+- [x] Group burst/limits/pattern/position into collapsed Options (mode/pattern + limits; position control not present in Autoclicker tab).
+- [x] Run targeted tests, then full gates.
 
 ## Task 7: Trust/safety polish
 

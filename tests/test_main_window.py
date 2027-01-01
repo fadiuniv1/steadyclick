@@ -284,6 +284,17 @@ def test_tabs_autoclicker_first_and_macros_on_own_tab(rig, qtbot):
     assert window.macro_edit_button.isVisible() is True
 
 
+def test_autoclicker_options_collapsed_by_default(rig, qtbot):
+    _, _, window = rig
+    window.tabs.setCurrentIndex(0)
+    QApplication.instance().processEvents()
+    assert window.autoclick_options_section.is_expanded() is False
+    assert window.pattern_combo.isVisible() is False
+    assert window.click_mode_combo.isVisible() is False
+    assert window.duration_check.isVisible() is False
+    assert window.interval_spin.isVisible() is True
+
+
 def test_advanced_collapsed_by_default(rig, qtbot):
     _, _, window = rig
     window.tabs.setCurrentIndex(window.tabs.indexOf(window.advanced_page))

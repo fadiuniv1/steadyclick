@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.25.14
+
+- **Decluttered Autoclicker tab:** interval/button stay primary while
+  mode, pattern, and limits are grouped in a collapsed Options section.
+
 ## 1.25.13
 
 - **Clearer step editing:** Macro Builder shows selected step position

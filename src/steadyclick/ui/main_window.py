@@ -216,7 +216,7 @@ class MainWindow(QMainWindow):
         content_layout.addWidget(self.error_label)
         content_layout.addWidget(self._build_interval_group())
         content_layout.addWidget(self._build_button_group())
-        content_layout.addWidget(self._build_limits_group())
+        content_layout.addWidget(self._build_autoclick_options())
         content_layout.addWidget(self._build_stats())
         content_layout.addStretch(1)
 
@@ -366,8 +366,10 @@ class MainWindow(QMainWindow):
         presets.addStretch(1)
         layout.addLayout(presets)
 
-        mode_row = QHBoxLayout()
-        mode_row.addWidget(QLabel("Mode:", self))
+        self._mode_row_widget = QWidget(self, objectName="clickModeRow")
+        mode_row_host = QHBoxLayout(self._mode_row_widget)
+        mode_row_host.setContentsMargins(0, 0, 0, 0)
+        mode_row_host.addWidget(QLabel("Mode:", self))
         self.click_mode_combo = QComboBox(self, objectName="clickModeCombo")
         self.click_mode_combo.addItem("Toggle", "toggle")
         self.click_mode_combo.addItem("Burst", "burst")
@@ -375,8 +377,8 @@ class MainWindow(QMainWindow):
         self.click_mode_combo.addItem("Hold", "hold")
         self.click_mode_combo.setMinimumHeight(32)
         self.click_mode_combo.currentIndexChanged.connect(self._on_click_mode_changed)
-        mode_row.addWidget(self.click_mode_combo)
-        mode_row.addWidget(QLabel("Pattern:", self))
+        mode_row_host.addWidget(self.click_mode_combo)
+        mode_row_host.addWidget(QLabel("Pattern:", self))
         self.pattern_combo = QComboBox(self, objectName="patternCombo")
         self.pattern_combo.addItem("Steady", "steady")
         self.pattern_combo.addItem("Ramp up", "ramp_up")
@@ -384,7 +386,7 @@ class MainWindow(QMainWindow):
         self.pattern_combo.addItem("Pulse", "pulse")
         self.pattern_combo.setMinimumHeight(32)
         self.pattern_combo.currentIndexChanged.connect(self._on_pattern_changed)
-        mode_row.addWidget(self.pattern_combo)
+        mode_row_host.addWidget(self.pattern_combo)
         self.pattern_end_spin = QSpinBox(self, objectName="patternEndSpin")
         self.pattern_end_spin.setRange(MIN_INTERVAL_MS, MAX_INTERVAL_MS)
         self.pattern_end_spin.setSuffix(" ms")
@@ -393,9 +395,8 @@ class MainWindow(QMainWindow):
         self.pattern_end_spin.setEnabled(False)
         self.pattern_end_spin.setToolTip("Ending interval for ramp patterns")
         self.pattern_end_spin.valueChanged.connect(self._on_pattern_changed)
-        mode_row.addWidget(self.pattern_end_spin)
-        mode_row.addStretch(1)
-        layout.addLayout(mode_row)
+        mode_row_host.addWidget(self.pattern_end_spin)
+        mode_row_host.addStretch(1)
         return group
 
     def _build_button_group(self) -> QWidget:
@@ -416,6 +417,14 @@ class MainWindow(QMainWindow):
         self._button_group.buttonClicked.connect(self._on_button_choice)
         row.addStretch(1)
         return group
+
+    def _build_autoclick_options(self) -> CollapsibleSection:
+        section = CollapsibleSection("Options", expanded=False, parent=self)
+        section.setObjectName("autoclickOptionsSection")
+        self.autoclick_options_section = section
+        section.add_widget(self._mode_row_widget)
+        section.add_widget(self._build_limits_group())
+        return section
 
     def _build_limits_group(self) -> QWidget:
         group = QGroupBox("Limits", self)
