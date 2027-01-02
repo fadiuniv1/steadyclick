@@ -295,6 +295,51 @@ def test_autoclicker_options_collapsed_by_default(rig, qtbot):
     assert window.interval_spin.isVisible() is True
 
 
+def test_update_check_no_update_uses_inline_status(rig, monkeypatch):
+    _, _, window = rig
+    from PySide6.QtWidgets import QMessageBox
+
+    import steadyclick.update_check as uc
+
+    monkeypatch.setattr(uc, "check_for_updates", lambda: None)
+    monkeypatch.setattr(
+        QMessageBox,
+        "information",
+        lambda *a, **k: (_ for _ in ()).throw(AssertionError("modal used")),
+    )
+    monkeypatch.setattr(
+        QMessageBox, "warning", lambda *a, **k: (_ for _ in ()).throw(AssertionError("modal used"))
+    )
+    window._on_check_updates()
+    QApplication.instance().processEvents()
+    assert window.update_status_label.isVisible() is True
+    assert "latest" in window.update_status_label.text().lower()
+
+
+def test_update_check_failure_uses_inline_status(rig, monkeypatch):
+    _, _, window = rig
+    from PySide6.QtWidgets import QMessageBox
+
+    import steadyclick.update_check as uc
+
+    def boom():
+        raise RuntimeError("offline")
+
+    monkeypatch.setattr(uc, "check_for_updates", boom)
+    monkeypatch.setattr(
+        QMessageBox,
+        "information",
+        lambda *a, **k: (_ for _ in ()).throw(AssertionError("modal used")),
+    )
+    monkeypatch.setattr(
+        QMessageBox, "warning", lambda *a, **k: (_ for _ in ()).throw(AssertionError("modal used"))
+    )
+    window._on_check_updates()
+    QApplication.instance().processEvents()
+    assert window.update_status_label.isVisible() is True
+    assert "could not check" in window.update_status_label.text().lower()
+
+
 def test_advanced_collapsed_by_default(rig, qtbot):
     _, _, window = rig
     window.tabs.setCurrentIndex(window.tabs.indexOf(window.advanced_page))

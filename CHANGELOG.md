@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.25.15
+
+- **Non-blocking update status:** update check results/errors show as
+  inline status text instead of modal info/warning popups where safe.
+
 ## 1.25.14
 
 - **Decluttered Autoclicker tab:** interval/button stay primary while

@@ -592,3 +592,10 @@ ot isHidden() for construction-time visibility intent.
 - Shipped: moved Autoclicker mode/pattern/limits into a collapsed Options section; kept interval and button primary.
 - Lesson: collapsing secondary controls works safely when widgets keep stable objectNames and tests set values programmatically.
 - Concrete automation improvement: when decluttering, add a visibility test for the new collapsed section and keep widget IDs stable.
+
+
+## 2026-12-30 - Non-blocking update status (1.25.15)
+- run: task=trust-safety-polish-inline-status commit=1.25.15 tests=full-suite-pass failures=none next=macro-recorder-ux-task-8-docs-ship
+- Shipped: update check no-update/failure/restart-required messages now render as inline status instead of modal popups.
+- Lesson: patching QMessageBox methods in tests prevents blocking modal regressions and proves non-blocking status paths.
+- Concrete automation improvement: inventory QMessageBox usages and convert only non-confirmation info/warn flows with test seams.

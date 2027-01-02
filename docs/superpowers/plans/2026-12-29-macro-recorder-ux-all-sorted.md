@@ -48,12 +48,12 @@
 
 ## Task 7: Trust/safety polish
 
-- [ ] Add failing tests for non-blocking status messaging where practical.
-- [ ] Replace remaining avoidable modal info/warn flows with inline status where safe.
-- [ ] Run targeted tests, then full gates.
+- [x] Add failing tests for non-blocking status messaging where practical.
+- [x] Replace remaining avoidable modal info/warn flows with inline status where safe (update check/failure/restart-required now inline; confirmations/help/about kept modal).
+- [x] Run targeted tests, then full gates.
 
 ## Task 8: Version/docs/audit/ship
 
-- [ ] Bump version (minor/patch as appropriate), update CHANGELOG/README if needed.
-- [ ] Full pytest + ruff + audit gate.
-- [ ] Learnings entry, commit(s), push, build/copy local.
+- [x] Bump version (minor/patch as appropriate), update CHANGELOG/README if needed.
+- [x] Full pytest + ruff + audit gate.
+- [x] Learnings entry, commit(s), push, build/copy local.

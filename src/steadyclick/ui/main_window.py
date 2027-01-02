@@ -282,6 +282,12 @@ class MainWindow(QMainWindow):
         footer.addWidget(self.quit_button)
         root.addWidget(footer_box)
 
+        self.update_status_label = QLabel("", self, objectName="updateStatusLabel")
+        self.update_status_label.setWordWrap(True)
+        self.update_status_label.setContentsMargins(16, 0, 16, 6)
+        self.update_status_label.hide()
+        root.addWidget(self.update_status_label)
+
         self.footer_hint = QLabel("", self, objectName="sectionHint")
         self.footer_hint.setWordWrap(True)
         self.footer_hint.setContentsMargins(16, 0, 16, 10)
@@ -1631,6 +1637,14 @@ class MainWindow(QMainWindow):
             "Licensed under the MIT License.",
         )
 
+    def _set_update_status(self, text: str, *, error: bool = False) -> None:
+        label = getattr(self, "update_status_label", None)
+        if label is None:
+            return
+        label.setText(text)
+        label.setProperty("statusKind", "error" if error else "info")
+        label.setVisible(bool(text))
+
     def _on_check_updates(self) -> None:
         """Check GitHub for a newer version and offer to install/open it."""
         import sys
@@ -1641,28 +1655,21 @@ class MainWindow(QMainWindow):
 
         from steadyclick.update_check import apply_update, check_for_updates, is_installed_version
 
+        self._set_update_status("")
         self.update_button.setEnabled(False)
         self.update_button.setText("Checking...")
         QApplication.processEvents()
         try:
             result = check_for_updates()
         except Exception as exc:
-            QMessageBox.warning(
-                self,
-                "Update check failed",
-                f"Could not check for updates right now.\n\n{exc}",
-            )
+            self._set_update_status(f"Could not check for updates right now. {exc}", error=True)
             return
         finally:
             self.update_button.setEnabled(True)
             self.update_button.setText("Check for updates")
 
         if not result:
-            QMessageBox.information(
-                self,
-                "Up to date",
-                f"SteadyClick {__version__} is the latest version.",
-            )
+            self._set_update_status(f"SteadyClick {__version__} is the latest version.")
             return
 
         latest_version, release_url, assets = result
@@ -1710,12 +1717,11 @@ class MainWindow(QMainWindow):
         if not ok:
             self.update_button.setEnabled(True)
             self.update_button.setText("Check for updates")
-            detail = f"\n\n{err}" if err else ""
-            QMessageBox.warning(
-                self,
-                "Update failed",
+            detail = f" {err}" if err else ""
+            self._set_update_status(
                 "Could not download/install the update automatically."
-                f"{detail}\n\nYou can download it from the release page instead.",
+                f"{detail} You can download it from the release page instead.",
+                error=True,
             )
             QDesktopServices.openUrl(QUrl(release_url))
             return
@@ -1742,10 +1748,11 @@ class MainWindow(QMainWindow):
 
             subprocess.Popen([sys.executable], cwd=os.path.dirname(sys.executable))
         except Exception as exc:
-            QMessageBox.warning(
-                self,
-                "Restart required",
-                f"Update installed, but restart failed: {exc}\n\nPlease close and reopen SteadyClick.",
+            self.update_button.setEnabled(True)
+            self.update_button.setText("Check for updates")
+            self._set_update_status(
+                f"Update installed, but restart failed: {exc} Please close and reopen SteadyClick.",
+                error=True,
             )
             return
         QApplication.quit()
